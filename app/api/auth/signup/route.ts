@@ -25,7 +25,21 @@ export async function POST(request: Request) {
   });
 
   if (error || !data.user) {
-    return NextResponse.json({ error: "تعذر إنشاء الحساب. تأكد من بياناتك أو جرّب بريدًا آخر." }, { status: 400 });
+    const code = error?.code?.toLowerCase() ?? "";
+    const detail = error?.message.toLowerCase() ?? "";
+    const message =
+      code.includes("signup") || detail.includes("signups not allowed")
+        ? "التسجيل الجديد معطّل في Supabase. فعّل Allow new users to sign up من إعدادات Auth ثم جرّب مجددًا."
+        : code.includes("redirect") || detail.includes("redirect")
+          ? "رابط تأكيد البريد غير مسموح. أضف https://raoufandasia.vercel.app/auth/callback إلى Redirect URLs في Supabase."
+          : code.includes("weak_password") || detail.includes("password")
+            ? "كلمة السر لا تستوفي متطلبات Supabase. اختر كلمة سر أقوى وبطول 8 أحرف على الأقل."
+            : code.includes("rate") || detail.includes("rate limit")
+              ? "وصلت رسائل التأكيد إلى حد الإرسال المؤقت. انتظر قليلًا ثم أعد المحاولة."
+              : code.includes("email") || detail.includes("email")
+                ? "تعذر استخدام هذا البريد. تأكد من صحته أو جرّب تسجيل الدخول إذا كان لديك حساب مسبقًا."
+                : "تعذر إنشاء الحساب. راجع إعدادات Email وAllow new users to sign up في Supabase ثم جرّب مجددًا.";
+    return NextResponse.json({ error: message }, { status: 400 });
   }
 
   // A successful signup may create an authenticated session when email confirmation
