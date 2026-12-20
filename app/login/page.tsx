@@ -3,6 +3,7 @@ import { isSupabaseConfigured } from "@/lib/supabase/env";
 
 export const dynamic = "force-dynamic";
 
-export default function LoginPage() {
-  return <LoginForm configured={isSupabaseConfigured()} />;
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ registered?: string }> }) {
+  const params = await searchParams;
+  return <LoginForm configured={isSupabaseConfigured()} confirmedRegistration={params.registered === "1"} />;
 }

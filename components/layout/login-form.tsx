@@ -5,30 +5,39 @@ import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { ArrowLeft, Eye, EyeOff, Heart, LockKeyhole, ShieldCheck, Sparkles } from "lucide-react";
 
-export function LoginForm({ configured }: { configured: boolean }) {
+export function LoginForm({ configured, confirmedRegistration = false }: { configured: boolean; confirmedRegistration?: boolean }) {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [mode, setMode] = useState<"login" | "signup">("login");
   const [error, setError] = useState("");
+  const [success, setSuccess] = useState(confirmedRegistration
+    ? "تم تأكيد البريد. الحساب ينتظر ربطه بإحدى هويتي رؤوف أو آسيا قبل استخدام المساحة."
+    : "");
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
+    setSuccess("");
     setLoading(true);
     try {
-      const response = await fetch("/api/auth/login", {
+      const response = await fetch(mode === "signup" ? "/api/auth/signup" : "/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, password }),
       });
       const result = await response.json();
-      if (!response.ok) throw new Error(result.error ?? "تعذر الدخول، جرّب مرة أخرى.");
-      router.replace("/world");
-      router.refresh();
+      if (!response.ok) throw new Error(result.error ?? "تعذر إكمال الطلب، جرّب مرة أخرى.");
+      if (mode === "signup") {
+        setSuccess(result.message ?? "تم إنشاء الحساب. افحص بريدك لتأكيده.");
+      } else {
+        router.replace("/world");
+        router.refresh();
+      }
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "صار مشكل صغير في الدخول.");
+      setError(caught instanceof Error ? caught.message : "صار مشكل صغير. جرّب مرة أخرى.");
     } finally {
       setLoading(false);
     }
@@ -94,15 +103,17 @@ export function LoginForm({ configured }: { configured: boolean }) {
               <div className="relative">
                 <div className="mb-7 flex items-start justify-between">
                   <div>
-                    <p className="text-xs font-medium tracking-[.13em] text-accent">حسابا رؤوف وآسيا</p>
-                    <h2 className="mt-2 text-2xl font-semibold tracking-tight sm:text-[1.7rem]">تسجيل الدخول</h2>
+                    <p className="text-xs font-medium tracking-[.13em] text-accent">OUR WORLD · رؤوف وآسيا</p>
+                    <h2 className="mt-2 text-2xl font-semibold tracking-tight sm:text-[1.7rem]">{mode === "signup" ? "إنشاء حساب" : "تسجيل الدخول"}</h2>
                   </div>
                   <span className="grid h-12 w-12 place-items-center rounded-[1.15rem] bg-accent-soft text-accent">
                     <Heart size={21} strokeWidth={1.7} />
                   </span>
                 </div>
                 <p className="-mt-3 mb-5 text-xs leading-6 text-muted">
-                  الحسابان يُنشآن مسبقًا من لوحة Supabase؛ لا يوجد تسجيل عام أو حساب ثالث.
+                  {mode === "signup"
+                    ? "أنشئ حسابك ببريدك وكلمة سر تختارها. بعد تأكيد البريد، يلزم ربط الحساب بهوية رؤوف أو آسيا قبل دخول المساحة الخاصة."
+                    : "أنشئ حسابك بنفسك أو ادخل بحسابك. الوصول للمحتوى الخاص يقتصر على حسابي رؤوف وآسيا المرتبطين."}
                 </p>
 
                 <form onSubmit={handleSubmit} className="space-y-4.5">
@@ -110,7 +121,7 @@ export function LoginForm({ configured }: { configured: boolean }) {
                     <span className="mb-2 block text-sm font-medium">البريد الإلكتروني</span>
                     <span className="relative block">
                       <input
-                        autoComplete="username"
+                        autoComplete="email"
                         inputMode="email"
                         type="email"
                         required
@@ -130,12 +141,13 @@ export function LoginForm({ configured }: { configured: boolean }) {
                     </span>
                     <span className="relative block">
                       <input
-                        autoComplete="current-password"
+                        autoComplete={mode === "signup" ? "new-password" : "current-password"}
                         type={showPassword ? "text" : "password"}
                         required
+                        minLength={mode === "signup" ? 8 : undefined}
                         value={password}
                         onChange={(event) => setPassword(event.target.value)}
-                        placeholder="••••••••••"
+                        placeholder={mode === "signup" ? "8 أحرف على الأقل" : "••••••••••"}
                         dir="ltr"
                         className="focus-ring h-13 w-full rounded-2xl border border-line bg-surface-raised/80 px-4 pl-12 text-left text-sm outline-none transition placeholder:text-muted/55 focus:border-accent/50"
                       />
@@ -151,6 +163,7 @@ export function LoginForm({ configured }: { configured: boolean }) {
                   </label>
 
                   {error && <p role="alert" className="rounded-xl border border-rose-200/70 bg-rose-50/80 px-3.5 py-3 text-sm leading-6 text-rose-700">{error}</p>}
+                  {success && <p role="status" className="rounded-xl border border-emerald-200/70 bg-emerald-50/80 px-3.5 py-3 text-sm leading-6 text-emerald-900">{success}</p>}
                   {!configured && (
                     <p className="rounded-xl border border-amber-200/70 bg-amber-50/70 px-3.5 py-3 text-xs leading-6 text-amber-900">
                       لم يكتمل إعداد Supabase لهذا النشر بعد. أضف إعداداته في لوحة الاستضافة؛ لا يوجد حساب تجريبي هنا.
@@ -162,14 +175,25 @@ export function LoginForm({ configured }: { configured: boolean }) {
                     disabled={loading || !configured}
                     className="focus-ring group mt-2 flex h-13 w-full items-center justify-center gap-2 rounded-2xl bg-accent px-5 font-semibold text-white shadow-[0_10px_24px_color-mix(in_srgb,var(--accent)_24%,transparent)] transition hover:-translate-y-0.5 hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0"
                   >
-                    {loading ? "لحظة برك…" : "دخول"}
+                    {loading ? "لحظة برك…" : mode === "signup" ? "إنشاء الحساب" : "دخول"}
                     {!loading && <ArrowLeft size={17} className="transition-transform group-hover:-translate-x-1" />}
                   </button>
                 </form>
 
+                <p className="mt-4 text-center text-sm text-muted">
+                  {mode === "signup" ? "عندك حساب؟" : "ما عندكش حساب؟"}{" "}
+                  <button
+                    type="button"
+                    onClick={() => { setMode(mode === "signup" ? "login" : "signup"); setError(""); setSuccess(""); }}
+                    className="focus-ring rounded font-semibold text-accent underline-offset-4 hover:underline"
+                  >
+                    {mode === "signup" ? "سجّل الدخول" : "أنشئ حسابًا جديدًا"}
+                  </button>
+                </p>
+
                 <div className="mt-6 flex items-start gap-2.5 border-t border-line pt-5 text-xs leading-6 text-muted">
                   <ShieldCheck size={16} className="mt-1 shrink-0 text-[#6f9976]" />
-                  <span>الدخول للحسابين فقط. بياناتكم وكلمات السر تبقى محمية عبر Supabase.</span>
+                  <span>إنشاء الحساب متاح للجميع، لكن لا يصل للمساحة أو بياناتها إلا الحساب المرتبط بإحدى هويتي رؤوف وآسيا. لا تشارك كلمة السر مع أحد.</span>
                 </div>
               </div>
             </div>
@@ -182,7 +206,7 @@ export function LoginForm({ configured }: { configured: boolean }) {
       </div>
       <footer className="relative z-10 mx-auto flex max-w-[1440px] items-center justify-between border-t border-line/70 pt-4 text-[.68rem] text-muted/80">
         <span>OUR WORLD <span className="text-accent">♥</span></span>
-        <span>بلا حسابات عامة، بلا ضجيج.</span>
+        <span>حسابك لك؛ والمساحة الخاصة لرؤوف وآسيا.</span>
       </footer>
     </main>
   );
