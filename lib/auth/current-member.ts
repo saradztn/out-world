@@ -13,6 +13,7 @@ export async function getCurrentMember(): Promise<Member | null> {
     .from("members")
     .select("user_id, persona_id, display_name, is_admin")
     .eq("user_id", user.id)
+    .in("persona_id", ["raouf", "asia"])
     .maybeSingle();
   if (error || !data) return null;
   return data as Member;
@@ -27,6 +28,7 @@ export async function getRequestMember() {
     .from("members")
     .select("user_id, persona_id, display_name, is_admin")
     .eq("user_id", user.id)
+    .in("persona_id", ["raouf", "asia"])
     .maybeSingle();
   return { member: (data as Member | null) ?? null, supabase, user };
 }

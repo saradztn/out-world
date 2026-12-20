@@ -15,6 +15,7 @@ export async function GET(request: NextRequest) {
     .from("members")
     .select("user_id")
     .eq("user_id", data.user.id)
+    .in("persona_id", ["raouf", "asia"])
     .maybeSingle();
 
   if (member) {

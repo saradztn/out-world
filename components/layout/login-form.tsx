@@ -11,7 +11,8 @@ export function LoginForm({ configured, confirmedRegistration = false }: { confi
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [mode, setMode] = useState<"login" | "signup">("login");
+  const [mode, setMode] = useState<"login" | "signup" | "identity">("login");
+  const [personaId, setPersonaId] = useState<"raouf" | "asia">("raouf");
   const [error, setError] = useState("");
   const [success, setSuccess] = useState(confirmedRegistration
     ? "تم تأكيد بريدك. سجّل الدخول بالبريد وكلمة السر."
@@ -23,6 +24,19 @@ export function LoginForm({ configured, confirmedRegistration = false }: { confi
     setSuccess("");
     setLoading(true);
     try {
+      if (mode === "identity") {
+        const claimResponse = await fetch("/api/auth/claim-persona", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ personaId }),
+        });
+        const claimResult = await claimResponse.json();
+        if (!claimResponse.ok) throw new Error(claimResult.error ?? "تعذر اختيار الهوية.");
+        router.replace("/world");
+        router.refresh();
+        return;
+      }
+
       const response = await fetch(mode === "signup" ? "/api/auth/signup" : "/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -30,8 +44,12 @@ export function LoginForm({ configured, confirmedRegistration = false }: { confi
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error ?? "تعذر إكمال الطلب، جرّب مرة أخرى.");
-      if (mode === "signup") {
-        setSuccess(result.message ?? "تم إنشاء الحساب. سجّل الدخول ببريدك وكلمة السر.");
+      if (result.requiresPersona) {
+        setSuccess(result.message ?? "اختر هويتك للمتابعة.");
+        setMode("identity");
+        setPassword("");
+      } else if (mode === "signup") {
+        setSuccess(result.message ?? "افحص بريدك أو سجّل الدخول بعد إيقاف تأكيد البريد.");
         setMode("login");
         setPassword("");
       } else {
@@ -62,7 +80,7 @@ export function LoginForm({ configured, confirmedRegistration = false }: { confi
         </a>
         <div className="hidden items-center gap-2 rounded-full border border-line bg-surface/80 px-3.5 py-2 text-xs text-muted shadow-sm sm:flex">
           <span className="h-1.5 w-1.5 rounded-full bg-[#8aa58c]" />
-          عالم مشترك للحسابات المسجلة
+          حسابا رؤوف وآسيا فقط
         </div>
       </header>
 
@@ -81,14 +99,14 @@ export function LoginForm({ configured, confirmedRegistration = false }: { confi
             <span className="display-serif font-semibold text-accent">وهذا عالمنا.</span>
           </h1>
           <p className="mt-6 max-w-[460px] text-base leading-8 text-muted sm:text-lg sm:leading-9">
-            أنشأتُ هذا المكان بنفسي لي ولآسيا. أنشئ حسابك ببريدك وكلمة السر، ثم ادخل واستمتعوا بعالمنا المشترك.
+            أنشأتُ هذا المكان بنفسي لي ولآسيا. أنشئ حسابك ببريدك وكلمة السر، ثم اختر: رؤوف أو آسيا.
           </p>
           <div className="mt-9 flex items-center gap-4 border-t border-line pt-6 text-sm text-muted">
             <span className="flex -space-x-2 space-x-reverse" aria-hidden="true">
               <span className="grid h-10 w-10 place-items-center rounded-full border-2 border-background bg-[#f3dce0] text-sm font-semibold text-[#884553]">ر</span>
               <span className="grid h-10 w-10 place-items-center rounded-full border-2 border-background bg-[#eadff7] text-sm font-semibold text-[#72569b]">آ</span>
             </span>
-            <span>رؤوف <span className="px-1 text-accent/70">&</span> آسيا <span className="mx-1 text-accent">·</span> والجميع مرحّب</span>
+            <span>رؤوف <span className="px-1 text-accent/70">&</span> آسيا <span className="mx-1 text-accent">·</span> وبس</span>
           </div>
         </motion.section>
 
@@ -105,64 +123,86 @@ export function LoginForm({ configured, confirmedRegistration = false }: { confi
               <div className="relative">
                 <div className="mb-7 flex items-start justify-between">
                   <div>
-                    <p className="text-xs font-medium tracking-[.13em] text-accent">OUR WORLD · تسجيل مفتوح</p>
-                    <h2 className="mt-2 text-2xl font-semibold tracking-tight sm:text-[1.7rem]">{mode === "signup" ? "إنشاء حساب" : "تسجيل الدخول"}</h2>
+                    <p className="text-xs font-medium tracking-[.13em] text-accent">OUR WORLD · رؤوف وآسيا</p>
+                    <h2 className="mt-2 text-2xl font-semibold tracking-tight sm:text-[1.7rem]">{mode === "identity" ? "من أنت؟" : mode === "signup" ? "إنشاء حساب" : "تسجيل الدخول"}</h2>
                   </div>
                   <span className="grid h-12 w-12 place-items-center rounded-[1.15rem] bg-accent-soft text-accent">
                     <Heart size={21} strokeWidth={1.7} />
                   </span>
                 </div>
                 <p className="-mt-3 mb-5 text-xs leading-6 text-muted">
-                  {mode === "signup"
-                    ? "اكتب بريدك الإلكتروني واختر كلمة سر؛ أنشئ الحساب ثم ادخل به."
-                    : "أنشئ حسابك ببريدك وكلمة سر، أو ادخل إذا عندك حساب مسبقًا."}
+                  {mode === "identity"
+                    ? "اختر هويتك للمتابعة. لا يوجد خيار عضو أو هوية ثالثة."
+                    : mode === "signup"
+                      ? "اكتب بريدك الإلكتروني واختر كلمة سر؛ بعد إنشاء الحساب اختر رؤوف أو آسيا."
+                      : "أنشئ حسابك ببريدك وكلمة سر، أو ادخل إذا عندك حساب مسبقًا."}
                 </p>
 
                 <form onSubmit={handleSubmit} className="space-y-4.5">
-                  <label className="block">
-                    <span className="mb-2 block text-sm font-medium">البريد الإلكتروني</span>
-                    <span className="relative block">
-                      <input
-                        autoComplete="email"
-                        inputMode="email"
-                        type="email"
-                        required
-                        value={email}
-                        onChange={(event) => setEmail(event.target.value)}
-                        placeholder="name@example.com"
-                        dir="ltr"
-                        className="focus-ring h-13 w-full rounded-2xl border border-line bg-surface-raised/80 px-4 text-left text-sm outline-none transition placeholder:text-muted/60 focus:border-accent/50"
-                      />
-                    </span>
-                  </label>
+                  {mode === "identity" ? (
+                    <fieldset>
+                      <legend className="mb-3 text-sm font-medium">اختر حسابك</legend>
+                      <div className="grid grid-cols-2 gap-3">
+                        {([
+                          { id: "raouf", label: "رؤوف", initial: "ر" },
+                          { id: "asia", label: "آسيا", initial: "آ" },
+                        ] as const).map((item) => (
+                          <label key={item.id} className={`focus-within:ring-2 focus-within:ring-accent/40 flex cursor-pointer items-center gap-3 rounded-2xl border p-4 transition ${personaId === item.id ? "border-accent bg-accent-soft/70" : "border-line bg-surface-raised/70"}`}>
+                            <input className="sr-only" type="radio" name="personaId" value={item.id} checked={personaId === item.id} onChange={() => setPersonaId(item.id)} />
+                            <span className="grid h-10 w-10 place-items-center rounded-full bg-white/80 text-sm font-semibold text-accent">{item.initial}</span>
+                            <span className="font-medium">{item.label}</span>
+                          </label>
+                        ))}
+                      </div>
+                    </fieldset>
+                  ) : (
+                    <>
+                      <label className="block">
+                        <span className="mb-2 block text-sm font-medium">البريد الإلكتروني</span>
+                        <span className="relative block">
+                          <input
+                            autoComplete="email"
+                            inputMode="email"
+                            type="email"
+                            required
+                            value={email}
+                            onChange={(event) => setEmail(event.target.value)}
+                            placeholder="name@example.com"
+                            dir="ltr"
+                            className="focus-ring h-13 w-full rounded-2xl border border-line bg-surface-raised/80 px-4 text-left text-sm outline-none transition placeholder:text-muted/60 focus:border-accent/50"
+                          />
+                        </span>
+                      </label>
 
-                  <label className="block">
-                    <span className="mb-2 flex items-center justify-between text-sm font-medium">
-                      <span>كلمة السر</span>
-                      <LockKeyhole size={14} className="text-muted" />
-                    </span>
-                    <span className="relative block">
-                      <input
-                        autoComplete={mode === "signup" ? "new-password" : "current-password"}
-                        type={showPassword ? "text" : "password"}
-                        required
-                        minLength={mode === "signup" ? 8 : undefined}
-                        value={password}
-                        onChange={(event) => setPassword(event.target.value)}
-                        placeholder={mode === "signup" ? "8 أحرف على الأقل" : "••••••••••"}
-                        dir="ltr"
-                        className="focus-ring h-13 w-full rounded-2xl border border-line bg-surface-raised/80 px-4 pl-12 text-left text-sm outline-none transition placeholder:text-muted/55 focus:border-accent/50"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowPassword((visible) => !visible)}
-                        aria-label={showPassword ? "إخفاء كلمة السر" : "إظهار كلمة السر"}
-                        className="focus-ring absolute left-3 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-full text-muted hover:bg-accent-soft hover:text-accent"
-                      >
-                        {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-                      </button>
-                    </span>
-                  </label>
+                      <label className="block">
+                        <span className="mb-2 flex items-center justify-between text-sm font-medium">
+                          <span>كلمة السر</span>
+                          <LockKeyhole size={14} className="text-muted" />
+                        </span>
+                        <span className="relative block">
+                          <input
+                            autoComplete={mode === "signup" ? "new-password" : "current-password"}
+                            type={showPassword ? "text" : "password"}
+                            required
+                            minLength={mode === "signup" ? 8 : undefined}
+                            value={password}
+                            onChange={(event) => setPassword(event.target.value)}
+                            placeholder={mode === "signup" ? "8 أحرف على الأقل" : "••••••••••"}
+                            dir="ltr"
+                            className="focus-ring h-13 w-full rounded-2xl border border-line bg-surface-raised/80 px-4 pl-12 text-left text-sm outline-none transition placeholder:text-muted/55 focus:border-accent/50"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setShowPassword((visible) => !visible)}
+                            aria-label={showPassword ? "إخفاء كلمة السر" : "إظهار كلمة السر"}
+                            className="focus-ring absolute left-3 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-full text-muted hover:bg-accent-soft hover:text-accent"
+                          >
+                            {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                          </button>
+                        </span>
+                      </label>
+                    </>
+                  )}
 
                   {error && <p role="alert" className="rounded-xl border border-rose-200/70 bg-rose-50/80 px-3.5 py-3 text-sm leading-6 text-rose-700">{error}</p>}
                   {success && <p role="status" className="rounded-xl border border-emerald-200/70 bg-emerald-50/80 px-3.5 py-3 text-sm leading-6 text-emerald-900">{success}</p>}
@@ -177,25 +217,27 @@ export function LoginForm({ configured, confirmedRegistration = false }: { confi
                     disabled={loading || !configured}
                     className="focus-ring group mt-2 flex h-13 w-full items-center justify-center gap-2 rounded-2xl bg-accent px-5 font-semibold text-white shadow-[0_10px_24px_color-mix(in_srgb,var(--accent)_24%,transparent)] transition hover:-translate-y-0.5 hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0"
                   >
-                    {loading ? "لحظة برك…" : mode === "signup" ? "إنشاء الحساب" : "دخول"}
+                    {loading ? "لحظة برك…" : mode === "identity" ? "متابعة" : mode === "signup" ? "إنشاء الحساب" : "دخول"}
                     {!loading && <ArrowLeft size={17} className="transition-transform group-hover:-translate-x-1" />}
                   </button>
                 </form>
 
-                <p className="mt-4 text-center text-sm text-muted">
-                  {mode === "signup" ? "عندك حساب؟" : "ما عندكش حساب؟"}{" "}
-                  <button
-                    type="button"
-                    onClick={() => { setMode(mode === "signup" ? "login" : "signup"); setError(""); setSuccess(""); }}
-                    className="focus-ring rounded font-semibold text-accent underline-offset-4 hover:underline"
-                  >
-                    {mode === "signup" ? "سجّل الدخول" : "أنشئ حسابًا جديدًا"}
-                  </button>
-                </p>
+                {mode !== "identity" && (
+                  <p className="mt-4 text-center text-sm text-muted">
+                    {mode === "signup" ? "عندك حساب؟" : "ما عندكش حساب؟"}{" "}
+                    <button
+                      type="button"
+                      onClick={() => { setMode(mode === "signup" ? "login" : "signup"); setError(""); setSuccess(""); }}
+                      className="focus-ring rounded font-semibold text-accent underline-offset-4 hover:underline"
+                    >
+                      {mode === "signup" ? "سجّل الدخول" : "أنشئ حسابًا جديدًا"}
+                    </button>
+                  </p>
+                )}
 
                 <div className="mt-6 flex items-start gap-2.5 border-t border-line pt-5 text-xs leading-6 text-muted">
                   <ShieldCheck size={16} className="mt-1 shrink-0 text-[#6f9976]" />
-                  <span>أي حساب مسجّل يقدر يدخل العالم والمحتوى المشترك؛ بيانات الملف والذكريات الخاصة تبقى لصاحبها. كلمة السر تتحقق منها Supabase بأمان.</span>
+                  <span>اختر رؤوف أو آسيا؛ لكل هوية حساب واحد. Supabase يتحقق من كلمة السر ويحفظها بأمان.</span>
                 </div>
               </div>
             </div>
@@ -208,7 +250,7 @@ export function LoginForm({ configured, confirmedRegistration = false }: { confi
       </div>
       <footer className="relative z-10 mx-auto flex max-w-[1440px] items-center justify-between border-t border-line/70 pt-4 text-[.68rem] text-muted/80">
         <span>OUR WORLD <span className="text-accent">♥</span></span>
-        <span>ادخل إلى العالم المشترك بحسابك.</span>
+        <span>مساحة رؤوف وآسيا فقط.</span>
       </footer>
     </main>
   );

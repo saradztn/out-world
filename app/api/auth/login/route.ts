@@ -29,9 +29,12 @@ export async function POST(request: Request) {
     .eq("user_id", data.user.id)
     .maybeSingle();
 
-  if (memberError || !member) {
-    await supabase.auth.signOut();
-    return NextResponse.json({ error: "هذا الحساب ما عندوش مكان في عالمنا." }, { status: 403 });
+  if (memberError) {
+    return NextResponse.json({ error: "قاعدة الحسابات تحتاج تشغيل تحديث SQL مرة واحدة." }, { status: 503 });
+  }
+
+  if (!member || (member.persona_id !== "raouf" && member.persona_id !== "asia")) {
+    return NextResponse.json({ requiresPersona: true });
   }
 
   return NextResponse.json({ member: { display_name: member.display_name, persona_id: member.persona_id } });

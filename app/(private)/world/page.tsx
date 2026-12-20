@@ -125,7 +125,7 @@ export default async function WorldPage() {
       </section>
 
       <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-4 text-[.67rem] text-muted">
-        <span>عالم مشترك لكل الحسابات المسجلة.</span>
+        <span>من عالمكم، لرؤوف وآسيا فقط.</span>
         <span>آخر شيء تغيّر يتحدث تلقائياً.</span>
       </footer>
     </div>

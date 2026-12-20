@@ -42,13 +42,15 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: message }, { status: 400 });
   }
 
-  // A successful signup may create an authenticated session when email confirmation
-  // is disabled. Do not leave unlinked users signed in; only members can access OUR WORLD.
-  if (data.session) await supabase.auth.signOut();
+  if (!data.session) {
+    return NextResponse.json({
+      requiresEmailConfirmation: true,
+      message: "أوقف Confirm email في إعدادات Supabase لتتخطى رسالة التأكيد، أو أكّد بريدك ثم سجّل الدخول.",
+    }, { status: 201 });
+  }
 
   return NextResponse.json({
-    message: data.session
-      ? "تم إنشاء الحساب. تقدر الآن تدخل بالبريد وكلمة السر."
-      : "تم إنشاء الحساب. افحص بريدك لتأكيده، ثم ادخل بالبريد وكلمة السر.",
+    requiresPersona: true,
+    message: "تم إنشاء الحساب. اختر هويتك للمتابعة.",
   }, { status: 201 });
 }

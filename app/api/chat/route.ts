@@ -44,7 +44,7 @@ export async function POST(request: Request) {
   const parsed = chatRequestSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return jsonError("الرسالة فارغة أو طويلة بزاف.", 400);
   if (!getProviderConfigs().length) return jsonError("المحادثة تحتاج مفاتيح ونماذج AI في إعدادات الخادم.", 503);
-  if (!hasAdminCredentials()) return jsonError("المساحة تحتاج إعداد صلاحية الخادم قبل حفظ المحادثات.", 503);
+  if (!hasAdminCredentials()) return jsonError("إعداد الخادم ناقص: أضف SUPABASE_SERVICE_ROLE_KEY في Vercel ثم أعد النشر لحفظ المحادثات.", 503);
 
   const { data: allowed, error: limitError } = await supabase.rpc("consume_user_rate_limit", {
     p_bucket: "chat",

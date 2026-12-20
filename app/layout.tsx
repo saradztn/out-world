@@ -3,7 +3,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "OUR WORLD ❤️ — عالمنا الخاص",
-  description: "عالم مشترك ينضم إليه المستخدمون بحساباتهم.",
+  description: "مساحة رقمية خاصة بين رؤوف وآسيا.",
   applicationName: "OUR WORLD",
   robots: { index: false, follow: false },
 };

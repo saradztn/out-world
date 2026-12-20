@@ -1,5 +1,5 @@
--- OUR WORLD: registered Supabase Auth users share the world; private records remain user-owned.
--- Run with Supabase CLI or paste into the SQL editor. New Auth users are provisioned automatically.
+-- OUR WORLD: two identities (Raouf and Asia) with Supabase Auth and row-level security.
+-- Run with Supabase CLI or paste into the SQL editor. Identity claiming is restricted by database.
 create extension if not exists pgcrypto;
 
 create or replace function public.set_updated_at()
@@ -15,54 +15,11 @@ $$;
 
 create table if not exists public.members (
   user_id uuid primary key references auth.users(id) on delete cascade,
-  persona_id text not null unique check (persona_id in ('raouf', 'asia') or persona_id like 'member:%'),
+  persona_id text not null unique check (persona_id in ('raouf', 'asia') or persona_id like 'pending:%'),
   display_name text not null check (char_length(display_name) between 1 and 60),
   is_admin boolean not null default false,
   created_at timestamptz not null default now()
 );
-
--- Every Auth account gets a member row automatically. Only display_name is derived from
--- signup metadata; authorization and row ownership always use the verified Auth UUID.
-create or replace function public.handle_new_auth_user()
-returns trigger
-language plpgsql
-security definer
-set search_path = public
-as $$
-declare
-  v_display_name text;
-begin
-  v_display_name := coalesce(
-    nullif(left(btrim(new.raw_user_meta_data ->> 'display_name'), 60), ''),
-    'عضو'
-  );
-
-  insert into public.members (user_id, persona_id, display_name)
-  values (new.id, 'member:' || new.id::text, v_display_name)
-  on conflict (user_id) do nothing;
-
-  return new;
-end;
-$$;
-
-revoke all on function public.handle_new_auth_user() from public, anon, authenticated;
-drop trigger if exists on_auth_user_created on auth.users;
-create trigger on_auth_user_created
-after insert on auth.users
-for each row execute function public.handle_new_auth_user();
-
--- Include Auth users that existed before this migration was applied.
-insert into public.members (user_id, persona_id, display_name)
-select
-  u.id,
-  'member:' || u.id::text,
-  coalesce(
-    nullif(left(btrim(u.raw_user_meta_data ->> 'display_name'), 60), ''),
-    'عضو'
-  )
-from auth.users u
-where not exists (select 1 from public.members m where m.user_id = u.id)
-on conflict (user_id) do nothing;
 
 create or replace function public.is_our_world_member()
 returns boolean
@@ -71,7 +28,10 @@ stable
 security definer
 set search_path = public
 as $$
-  select exists (select 1 from public.members m where m.user_id = auth.uid());
+  select exists (
+    select 1 from public.members m
+    where m.user_id = auth.uid() and m.persona_id in ('raouf', 'asia')
+  );
 $$;
 
 create or replace function public.is_our_world_admin()
@@ -82,6 +42,59 @@ security definer
 set search_path = public
 as $$
   select exists (select 1 from public.members m where m.user_id = auth.uid() and m.is_admin);
+$$;
+
+create or replace function public.claim_member_persona(p_persona_id text)
+returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_user uuid := auth.uid();
+  v_existing_persona text;
+  v_display_name text;
+begin
+  if v_user is null then
+    raise exception 'not_authenticated' using errcode = '42501';
+  end if;
+  if p_persona_id is null or p_persona_id not in ('raouf', 'asia') then
+    raise exception 'invalid_persona' using errcode = '22023';
+  end if;
+
+  select persona_id into v_existing_persona
+  from public.members
+  where user_id = v_user
+  for update;
+
+  if v_existing_persona = p_persona_id then
+    return true;
+  end if;
+  if v_existing_persona in ('raouf', 'asia') then
+    raise exception 'identity_already_selected' using errcode = '23505';
+  end if;
+  if exists (
+    select 1 from public.members
+    where persona_id = p_persona_id and user_id <> v_user
+  ) then
+    raise exception 'identity_unavailable' using errcode = '23505';
+  end if;
+
+  v_display_name := case p_persona_id when 'raouf' then 'رؤوف' else 'آسيا' end;
+  if v_existing_persona is null then
+    insert into public.members (user_id, persona_id, display_name)
+    values (v_user, p_persona_id, v_display_name);
+  else
+    update public.members
+    set persona_id = p_persona_id, display_name = v_display_name
+    where user_id = v_user;
+  end if;
+
+  return true;
+exception
+  when unique_violation then
+    raise exception 'identity_unavailable' using errcode = '23505';
+end;
 $$;
 
 create table if not exists public.profiles (
@@ -455,12 +468,14 @@ revoke all on public.rate_limits from anon, authenticated;
 revoke all on function public.set_updated_at() from public, anon, authenticated;
 revoke all on function public.is_our_world_member() from public, anon;
 revoke all on function public.is_our_world_admin() from public, anon;
+revoke all on function public.claim_member_persona(text) from public, anon, authenticated;
 revoke all on function public.consume_user_rate_limit(text, integer, integer) from public, anon;
 revoke all on function public.approve_shared_memory(uuid) from public, anon;
 revoke all on function public.set_shared_memory_enabled(uuid, boolean) from public, anon;
 revoke all on function public.approve_shared_letter(uuid) from public, anon;
 grant execute on function public.is_our_world_member() to authenticated;
 grant execute on function public.is_our_world_admin() to authenticated;
+grant execute on function public.claim_member_persona(text) to authenticated;
 grant execute on function public.consume_user_rate_limit(text, integer, integer) to authenticated;
 grant execute on function public.approve_shared_memory(uuid) to authenticated;
 grant execute on function public.set_shared_memory_enabled(uuid, boolean) to authenticated;
