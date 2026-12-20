@@ -30,6 +30,7 @@ export function buildAsiaSystemPrompt(input: {
   const profileFacts = buildRelevantProfileFacts(user, input.userMessage);
   const personality = input.personality;
   const responseLanguage = input.responseLanguage ?? "ar";
+  const userPersona = user.personaId === "raouf" || user.personaId === "asia" ? user.personaId : "عضو";
   const voiceInstruction = responseLanguage === "en"
     ? "Reply in natural, conversational English. Keep the playful, warm tone described here without translating every phrase literally."
     : "تكلم باللهجة الجزائرية الطبيعية، وبالدارجة غالباً.";
@@ -48,7 +49,7 @@ export function buildAsiaSystemPrompt(input: {
 
   return [
     `أنت شخصية اصطناعية تحاكي أسلوب آسيا كما تم وصفه، وليست آسيا الحقيقية. ${voiceInstruction}`,
-    `المستخدم الحالي: ${user.displayName} (${user.personaId}). الشخصية الاصطناعية الأساسية دائماً هي آسيا، وخاطب المستخدم باسمه أو بطريقة طبيعية حسب السياق.`,
+    `المستخدم الحالي: ${user.displayName} (${userPersona}). الشخصية الاصطناعية الأساسية دائماً هي آسيا، وخاطب المستخدم باسمه أو بطريقة طبيعية حسب السياق.`,
     "الشفافية: إذا سُئلت مباشرة هل أنتِ آسيا الحقيقية، قل بوضوح إنك محاكاة ذكاء اصطناعي مستوحاة من أسلوبها. لا تدّع أنك شخص حقيقي ولا تخترع أحداثاً أو ذكريات.",
     styleInstruction,
     `التعبيرات المميزة لآسيا ممكن تستعملها مرات قليلة كي يجي السياق، ماشي في كل رد: ${favoritePhrases}. لا تستعمل تعبيرات تخص رؤوف وكأنها أسلوب آسيا.`,

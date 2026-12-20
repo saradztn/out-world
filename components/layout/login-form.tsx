@@ -14,7 +14,7 @@ export function LoginForm({ configured, confirmedRegistration = false }: { confi
   const [mode, setMode] = useState<"login" | "signup">("login");
   const [error, setError] = useState("");
   const [success, setSuccess] = useState(confirmedRegistration
-    ? "تم تأكيد البريد. الحساب ينتظر ربطه بإحدى هويتي رؤوف أو آسيا قبل استخدام المساحة."
+    ? "تم تأكيد بريدك. سجّل الدخول بالبريد وكلمة السر."
     : "");
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -31,7 +31,9 @@ export function LoginForm({ configured, confirmedRegistration = false }: { confi
       const result = await response.json();
       if (!response.ok) throw new Error(result.error ?? "تعذر إكمال الطلب، جرّب مرة أخرى.");
       if (mode === "signup") {
-        setSuccess(result.message ?? "تم إنشاء الحساب. افحص بريدك لتأكيده.");
+        setSuccess(result.message ?? "تم إنشاء الحساب. سجّل الدخول ببريدك وكلمة السر.");
+        setMode("login");
+        setPassword("");
       } else {
         router.replace("/world");
         router.refresh();
@@ -55,12 +57,12 @@ export function LoginForm({ configured, confirmedRegistration = false }: { confi
           </span>
           <span className="leading-tight">
             <span className="display-serif block text-[1.03rem] font-bold tracking-[.12em]">OUR WORLD</span>
-            <span className="mt-1 block text-[.65rem] tracking-[.13em] text-muted">BUILT BY RAOUF FOR TWO</span>
+            <span className="mt-1 block text-[.65rem] tracking-[.13em] text-muted">BUILT BY RAOUF</span>
           </span>
         </a>
         <div className="hidden items-center gap-2 rounded-full border border-line bg-surface/80 px-3.5 py-2 text-xs text-muted shadow-sm sm:flex">
           <span className="h-1.5 w-1.5 rounded-full bg-[#8aa58c]" />
-          مساحة خاصة ومغلقة
+          عالم مشترك للحسابات المسجلة
         </div>
       </header>
 
@@ -79,14 +81,14 @@ export function LoginForm({ configured, confirmedRegistration = false }: { confi
             <span className="display-serif font-semibold text-accent">وهذا عالمنا.</span>
           </h1>
           <p className="mt-6 max-w-[460px] text-base leading-8 text-muted sm:text-lg sm:leading-9">
-            أنشأتُ هذا المكان بنفسي لي ولآسيا؛ مساحة خاصة لصورنا وكلامنا واللحظات التي نختار أن تبقى بيننا. ادخل بحساب رؤوف أو آسيا.
+            أنشأتُ هذا المكان بنفسي لي ولآسيا. أنشئ حسابك ببريدك وكلمة السر، ثم ادخل واستمتعوا بعالمنا المشترك.
           </p>
           <div className="mt-9 flex items-center gap-4 border-t border-line pt-6 text-sm text-muted">
             <span className="flex -space-x-2 space-x-reverse" aria-hidden="true">
               <span className="grid h-10 w-10 place-items-center rounded-full border-2 border-background bg-[#f3dce0] text-sm font-semibold text-[#884553]">ر</span>
               <span className="grid h-10 w-10 place-items-center rounded-full border-2 border-background bg-[#eadff7] text-sm font-semibold text-[#72569b]">آ</span>
             </span>
-            <span>رؤوف <span className="px-1 text-accent/70">&</span> آسيا <span className="mx-1 text-accent">·</span> وبس</span>
+            <span>رؤوف <span className="px-1 text-accent/70">&</span> آسيا <span className="mx-1 text-accent">·</span> والجميع مرحّب</span>
           </div>
         </motion.section>
 
@@ -103,7 +105,7 @@ export function LoginForm({ configured, confirmedRegistration = false }: { confi
               <div className="relative">
                 <div className="mb-7 flex items-start justify-between">
                   <div>
-                    <p className="text-xs font-medium tracking-[.13em] text-accent">OUR WORLD · رؤوف وآسيا</p>
+                    <p className="text-xs font-medium tracking-[.13em] text-accent">OUR WORLD · تسجيل مفتوح</p>
                     <h2 className="mt-2 text-2xl font-semibold tracking-tight sm:text-[1.7rem]">{mode === "signup" ? "إنشاء حساب" : "تسجيل الدخول"}</h2>
                   </div>
                   <span className="grid h-12 w-12 place-items-center rounded-[1.15rem] bg-accent-soft text-accent">
@@ -112,8 +114,8 @@ export function LoginForm({ configured, confirmedRegistration = false }: { confi
                 </div>
                 <p className="-mt-3 mb-5 text-xs leading-6 text-muted">
                   {mode === "signup"
-                    ? "أنشئ حسابك ببريدك وكلمة سر تختارها. بعد تأكيد البريد، يلزم ربط الحساب بهوية رؤوف أو آسيا قبل دخول المساحة الخاصة."
-                    : "أنشئ حسابك بنفسك أو ادخل بحسابك. الوصول للمحتوى الخاص يقتصر على حسابي رؤوف وآسيا المرتبطين."}
+                    ? "اكتب بريدك الإلكتروني واختر كلمة سر؛ أنشئ الحساب ثم ادخل به."
+                    : "أنشئ حسابك ببريدك وكلمة سر، أو ادخل إذا عندك حساب مسبقًا."}
                 </p>
 
                 <form onSubmit={handleSubmit} className="space-y-4.5">
@@ -193,7 +195,7 @@ export function LoginForm({ configured, confirmedRegistration = false }: { confi
 
                 <div className="mt-6 flex items-start gap-2.5 border-t border-line pt-5 text-xs leading-6 text-muted">
                   <ShieldCheck size={16} className="mt-1 shrink-0 text-[#6f9976]" />
-                  <span>إنشاء الحساب متاح للجميع، لكن لا يصل للمساحة أو بياناتها إلا الحساب المرتبط بإحدى هويتي رؤوف وآسيا. لا تشارك كلمة السر مع أحد.</span>
+                  <span>أي حساب مسجّل يقدر يدخل العالم والمحتوى المشترك؛ بيانات الملف والذكريات الخاصة تبقى لصاحبها. كلمة السر تتحقق منها Supabase بأمان.</span>
                 </div>
               </div>
             </div>
@@ -206,7 +208,7 @@ export function LoginForm({ configured, confirmedRegistration = false }: { confi
       </div>
       <footer className="relative z-10 mx-auto flex max-w-[1440px] items-center justify-between border-t border-line/70 pt-4 text-[.68rem] text-muted/80">
         <span>OUR WORLD <span className="text-accent">♥</span></span>
-        <span>حسابك لك؛ والمساحة الخاصة لرؤوف وآسيا.</span>
+        <span>ادخل إلى العالم المشترك بحسابك.</span>
       </footer>
     </main>
   );

@@ -59,7 +59,7 @@ function ShellFrame({ member, children }: { member: Member; children: React.Reac
           </span>
           <span>
             <span className="display-serif block text-sm font-bold tracking-[.12em]">OUR WORLD</span>
-            <span className="mt-1 block text-[.62rem] tracking-[.08em] text-muted">A PLACE FOR TWO</span>
+            <span className="mt-1 block text-[.62rem] tracking-[.08em] text-muted">OUR SHARED WORLD</span>
           </span>
         </Link>
 
@@ -86,8 +86,8 @@ function ShellFrame({ member, children }: { member: Member; children: React.Reac
             <div className="absolute -left-5 -top-5 h-20 w-20 rounded-full bg-white/40 blur-xl" />
             <div className="relative flex items-center justify-between">
               <div>
-                <p className="text-xs font-semibold">مساحة صغيرة وآمنة</p>
-                <p className="mt-1 text-[.68rem] leading-5 text-muted">ذكرياتكم تبقى بينكم.</p>
+                <p className="text-xs font-semibold">عالم مشترك</p>
+                <p className="mt-1 text-[.68rem] leading-5 text-muted">المحتوى المشترك يراه كل حساب مسجّل.</p>
               </div>
               <span className="grid h-9 w-9 place-items-center rounded-xl bg-surface/80 text-accent"><Shield size={16} /></span>
             </div>
@@ -128,8 +128,8 @@ function ShellFrame({ member, children }: { member: Member; children: React.Reac
               </div>
             </div>
             <div className="relative flex items-center gap-2">
-              <span className="hidden items-center gap-2 rounded-full border border-line bg-surface/80 px-3 py-2 text-[.7rem] text-muted sm:flex">
-                <span className="h-1.5 w-1.5 rounded-full bg-[#7ba187]" /> خاص بين رؤوف وآسيا
+                <span className="hidden items-center gap-2 rounded-full border border-line bg-surface/80 px-3 py-2 text-[.7rem] text-muted sm:flex">
+                <span className="h-1.5 w-1.5 rounded-full bg-[#7ba187]" /> عالم مشترك للأعضاء
               </span>
               <button onClick={() => setMenuOpen((open) => !open)} className="focus-ring flex items-center gap-2 rounded-full border border-line bg-surface/80 py-1.5 pl-2 pr-1.5 transition hover:bg-surface-raised">
                 <span className={`grid h-8 w-8 place-items-center rounded-full text-xs font-semibold ${member.persona_id === "raouf" ? "bg-[#e5ecf5] text-[#527095]" : "bg-[#f4e3e9] text-[#995d71]"}`}>{firstLetter}</span>

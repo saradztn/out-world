@@ -1,5 +1,5 @@
--- OUR WORLD: private, two-member schema.
--- Run with Supabase CLI or paste into the SQL editor. Auth users are provisioned separately.
+-- OUR WORLD: registered Supabase Auth users share the world; private records remain user-owned.
+-- Run with Supabase CLI or paste into the SQL editor. New Auth users are provisioned automatically.
 create extension if not exists pgcrypto;
 
 create or replace function public.set_updated_at()
@@ -15,11 +15,54 @@ $$;
 
 create table if not exists public.members (
   user_id uuid primary key references auth.users(id) on delete cascade,
-  persona_id text not null unique check (persona_id in ('raouf', 'asia')),
+  persona_id text not null unique check (persona_id in ('raouf', 'asia') or persona_id like 'member:%'),
   display_name text not null check (char_length(display_name) between 1 and 60),
   is_admin boolean not null default false,
   created_at timestamptz not null default now()
 );
+
+-- Every Auth account gets a member row automatically. Only display_name is derived from
+-- signup metadata; authorization and row ownership always use the verified Auth UUID.
+create or replace function public.handle_new_auth_user()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_display_name text;
+begin
+  v_display_name := coalesce(
+    nullif(left(btrim(new.raw_user_meta_data ->> 'display_name'), 60), ''),
+    'عضو'
+  );
+
+  insert into public.members (user_id, persona_id, display_name)
+  values (new.id, 'member:' || new.id::text, v_display_name)
+  on conflict (user_id) do nothing;
+
+  return new;
+end;
+$$;
+
+revoke all on function public.handle_new_auth_user() from public, anon, authenticated;
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created
+after insert on auth.users
+for each row execute function public.handle_new_auth_user();
+
+-- Include Auth users that existed before this migration was applied.
+insert into public.members (user_id, persona_id, display_name)
+select
+  u.id,
+  'member:' || u.id::text,
+  coalesce(
+    nullif(left(btrim(u.raw_user_meta_data ->> 'display_name'), 60), ''),
+    'عضو'
+  )
+from auth.users u
+where not exists (select 1 from public.members m where m.user_id = u.id)
+on conflict (user_id) do nothing;
 
 create or replace function public.is_our_world_member()
 returns boolean

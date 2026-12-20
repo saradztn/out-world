@@ -47,6 +47,8 @@ export async function POST(request: Request) {
   if (data.session) await supabase.auth.signOut();
 
   return NextResponse.json({
-    message: "تم إنشاء الحساب. افحص بريدك لتأكيده؛ وبعدها يلزم ربطه بإحدى هويتي رؤوف أو آسيا قبل دخول المساحة الخاصة.",
+    message: data.session
+      ? "تم إنشاء الحساب. تقدر الآن تدخل بالبريد وكلمة السر."
+      : "تم إنشاء الحساب. افحص بريدك لتأكيده، ثم ادخل بالبريد وكلمة السر.",
   }, { status: 201 });
 }

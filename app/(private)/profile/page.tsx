@@ -23,7 +23,7 @@ export default async function ProfilePage() {
         <div className="absolute -left-12 -top-14 h-52 w-52 rounded-full bg-accent/10 blur-3xl" />
         <div className="relative flex flex-col items-start gap-5 sm:flex-row sm:items-center">
           <span className={`grid h-20 w-20 shrink-0 place-items-center rounded-[1.8rem] text-2xl font-semibold ${member.persona_id === "raouf" ? "bg-[#e5ecf5] text-[#527095]" : "bg-[#f4e3e9] text-[#995d71]"}`}><UserRound size={29} strokeWidth={1.5}/></span>
-          <div className="min-w-0 flex-1"><span className="rounded-full border border-accent/15 bg-accent-soft/70 px-2.5 py-1 text-[.65rem] font-medium text-accent-strong">حساب خاص · {member.persona_id === "raouf" ? "رؤوف" : "آسيا"}</span><h2 className="mt-3 text-2xl font-semibold">{member.display_name}</h2>{age !== null && <p className="mt-1 text-sm text-muted">{age} سنة</p>}</div>
+          <div className="min-w-0 flex-1"><span className="rounded-full border border-accent/15 bg-accent-soft/70 px-2.5 py-1 text-[.65rem] font-medium text-accent-strong">حساب خاص · {member.persona_id === "raouf" ? "رؤوف" : member.persona_id === "asia" ? "آسيا" : "عضو"}</span><h2 className="mt-3 text-2xl font-semibold">{member.display_name}</h2>{age !== null && <p className="mt-1 text-sm text-muted">{age} سنة</p>}</div>
           <Link href="/settings#profile" className="focus-ring inline-flex items-center gap-2 rounded-xl border border-line bg-surface-raised px-3.5 py-2.5 text-xs font-semibold transition hover:border-accent/30 hover:text-accent"><Pencil size={14}/> تعديل الملف</Link>
         </div>
         <div className="relative mt-7 grid gap-3 border-t border-line pt-6 sm:grid-cols-2">

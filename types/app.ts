@@ -1,4 +1,4 @@
-export type PersonaId = "raouf" | "asia";
+export type PersonaId = "raouf" | "asia" | `member:${string}`;
 export type ThemeId =
   | "rose-dream"
   | "galaxy"

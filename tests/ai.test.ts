@@ -97,6 +97,22 @@ describe("OUR WORLD AI safety and routing", () => {
     expect(resolveResponseLanguage("asia", "unknown")).toBe("ar");
   });
 
+  it("does not pass a generic member UUID to the AI prompt", () => {
+    const prompt = buildAsiaSystemPrompt({
+      currentUser: {
+        displayName: "عضو",
+        personaId: "member:private-user-id",
+        profile: null,
+      },
+      personality: null,
+      memories: [],
+      writingExamples: [],
+      userMessage: "سلام",
+    });
+    expect(prompt).toContain("(عضو)");
+    expect(prompt).not.toContain("private-user-id");
+  });
+
   it("discloses the Asia simulation and does not inject friends from a private profile", () => {
     const prompt = buildAsiaSystemPrompt({
       currentUser: {
