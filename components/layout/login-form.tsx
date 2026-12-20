@@ -46,7 +46,7 @@ export function LoginForm({ configured }: { configured: boolean }) {
           </span>
           <span className="leading-tight">
             <span className="display-serif block text-[1.03rem] font-bold tracking-[.12em]">OUR WORLD</span>
-            <span className="mt-1 block text-[.65rem] tracking-[.13em] text-muted">A LITTLE PLACE FOR TWO</span>
+            <span className="mt-1 block text-[.65rem] tracking-[.13em] text-muted">BUILT BY RAOUF FOR TWO</span>
           </span>
         </a>
         <div className="hidden items-center gap-2 rounded-full border border-line bg-surface/80 px-3.5 py-2 text-xs text-muted shadow-sm sm:flex">
@@ -63,14 +63,14 @@ export function LoginForm({ configured }: { configured: boolean }) {
           className="order-2 mx-auto w-full max-w-[560px] lg:order-1 lg:mx-0 lg:pr-5"
         >
           <div className="mb-7 inline-flex items-center gap-2 rounded-full border border-accent/15 bg-accent-soft/65 px-3.5 py-2 text-xs font-medium text-accent-strong">
-            <Sparkles size={14} /> مساحة على قدّنا
+            <Sparkles size={14} /> من رؤوف إلى آسيا
           </div>
           <h1 className="max-w-xl text-[2.8rem] font-medium leading-[1.2] tracking-[-.045em] sm:text-[3.6rem] lg:text-[4.1rem]">
-            عالم صغير،<br />
-            <span className="display-serif font-semibold text-accent">يشبهكم أنتم.</span>
+            أنا رؤوف،<br />
+            <span className="display-serif font-semibold text-accent">وهذا عالمنا.</span>
           </h1>
           <p className="mt-6 max-w-[460px] text-base leading-8 text-muted sm:text-lg sm:leading-9">
-            مكان هادئ للصور والكلام واللحظات اللي تحبّوا تبقى بينكم. ادخلوا لحسابكم، والباقي خلوه علينا.
+            أنشأتُ هذا المكان بنفسي لي ولآسيا؛ مساحة خاصة لصورنا وكلامنا واللحظات التي نختار أن تبقى بيننا. ادخل بحساب رؤوف أو آسيا.
           </p>
           <div className="mt-9 flex items-center gap-4 border-t border-line pt-6 text-sm text-muted">
             <span className="flex -space-x-2 space-x-reverse" aria-hidden="true">
@@ -94,13 +94,16 @@ export function LoginForm({ configured }: { configured: boolean }) {
               <div className="relative">
                 <div className="mb-7 flex items-start justify-between">
                   <div>
-                    <p className="text-xs font-medium tracking-[.13em] text-accent">أهلاً بكم من جديد</p>
-                    <h2 className="mt-2 text-2xl font-semibold tracking-tight sm:text-[1.7rem]">ادخلوا عالمكم</h2>
+                    <p className="text-xs font-medium tracking-[.13em] text-accent">حسابا رؤوف وآسيا</p>
+                    <h2 className="mt-2 text-2xl font-semibold tracking-tight sm:text-[1.7rem]">تسجيل الدخول</h2>
                   </div>
                   <span className="grid h-12 w-12 place-items-center rounded-[1.15rem] bg-accent-soft text-accent">
                     <Heart size={21} strokeWidth={1.7} />
                   </span>
                 </div>
+                <p className="-mt-3 mb-5 text-xs leading-6 text-muted">
+                  الحسابان يُنشآن مسبقًا من لوحة Supabase؛ لا يوجد تسجيل عام أو حساب ثالث.
+                </p>
 
                 <form onSubmit={handleSubmit} className="space-y-4.5">
                   <label className="block">
@@ -150,7 +153,7 @@ export function LoginForm({ configured }: { configured: boolean }) {
                   {error && <p role="alert" className="rounded-xl border border-rose-200/70 bg-rose-50/80 px-3.5 py-3 text-sm leading-6 text-rose-700">{error}</p>}
                   {!configured && (
                     <p className="rounded-xl border border-amber-200/70 bg-amber-50/70 px-3.5 py-3 text-xs leading-6 text-amber-900">
-                      أولاً اربط Supabase في <code dir="ltr">.env.local</code> — ما كاين حتى حساب تجريبي هنا.
+                      لم يكتمل إعداد Supabase لهذا النشر بعد. أضف إعداداته في لوحة الاستضافة؛ لا يوجد حساب تجريبي هنا.
                     </p>
                   )}
 

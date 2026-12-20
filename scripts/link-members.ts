@@ -33,35 +33,18 @@ async function main() {
   ], { onConflict: "user_id" });
   if (memberError) throw memberError;
 
+  // Create only empty defaults. Do not seed inferred birthdays, locations,
+  // friends, family details, or personal memories.
   const { error: profileError } = await admin.from("profiles").upsert([
-    {
-      user_id: raoufId,
-      birthday_day: null,
-      birthday_month: null,
-      birthday_year: null,
-      location_label: "الجزائر العاصمة · الجي",
-      profile_data: { age: 18, location: "الجزائر، العاصمة، الجي", special_expressions: ["ختككك"] },
-    },
-    {
-      user_id: asiaId,
-      birthday_day: 5,
-      birthday_month: 1,
-      birthday_year: null,
-      location_label: null,
-      profile_data: {
-        age: 18,
-        friends: [{ name: "نرجس" }, { name: "ملاك", origin: "الوادي" }],
-        special_expressions: ["مبوقل", "منحرفي"],
-        privacy_note: "تفاصيل الأصدقاء تبقى خاصة ولا تُستعمل إلا إذا كانت المشاركة مناسبة ومأذوناً بها.",
-      },
-    },
-  ], { onConflict: "user_id" });
+    { user_id: raoufId },
+    { user_id: asiaId },
+  ], { onConflict: "user_id", ignoreDuplicates: true });
   if (profileError) throw profileError;
 
   const { error: preferencesError } = await admin.from("user_preferences").upsert([
-    { user_id: raoufId, theme: "rose-dream", mode: "light", language: "ar", settings: {} },
-    { user_id: asiaId, theme: "sakura", mode: "light", language: "ar", settings: {} },
-  ], { onConflict: "user_id" });
+    { user_id: raoufId },
+    { user_id: asiaId },
+  ], { onConflict: "user_id", ignoreDuplicates: true });
   if (preferencesError) throw preferencesError;
 
   console.log("تم ربط الحسابين بالشخصيتين وتجهيز ملفّي البداية والإعدادات.");
