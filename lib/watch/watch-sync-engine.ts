@@ -1,5 +1,11 @@
 import type { RoomSnapshot } from "@/lib/watch/types";
 
+export const BUFFERING_GRACE_PERIOD_MS = 25_000;
+
+export function shouldEscalateBuffering(elapsedMs: number) {
+  return elapsedMs >= BUFFERING_GRACE_PERIOD_MS;
+}
+
 /** Pure synchronization policy. UI/player effects stay outside this class. */
 export class WatchSyncEngine {
   private version = -1;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { extractYouTubeVideoId } from "@/lib/watch/youtube";
-import { WatchSyncEngine } from "@/lib/watch/watch-sync-engine";
+import { BUFFERING_GRACE_PERIOD_MS, WatchSyncEngine, shouldEscalateBuffering } from "@/lib/watch/watch-sync-engine";
 import type { RoomSnapshot } from "@/lib/watch/types";
 
 const snapshot = (overrides: Partial<RoomSnapshot> = {}): RoomSnapshot => ({
@@ -23,6 +23,12 @@ describe("YouTube URL validation", () => {
 });
 
 describe("WatchSyncEngine", () => {
+  it("allows transient buffering for 25 seconds before pausing both viewers", () => {
+    expect(BUFFERING_GRACE_PERIOD_MS).toBe(25_000);
+    expect(shouldEscalateBuffering(24_999)).toBe(false);
+    expect(shouldEscalateBuffering(25_000)).toBe(true);
+  });
+
   it("ignores duplicate IDs and stale room versions", () => {
     const engine = new WatchSyncEngine();
     expect(engine.accept(snapshot(), "event-1")).toBe(true);

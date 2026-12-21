@@ -5,7 +5,7 @@ import { ArrowLeft, Check, Clapperboard, Copy, Expand, Link2, LoaderCircle, Mess
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ensureGuestSession } from "@/lib/supabase/guest";
-import { WatchSyncEngine } from "@/lib/watch/watch-sync-engine";
+import { BUFFERING_GRACE_PERIOD_MS, WatchSyncEngine, shouldEscalateBuffering } from "@/lib/watch/watch-sync-engine";
 import type { RoomSnapshot, WatchAction, WatchMessage, WatchParticipant } from "@/lib/watch/types";
 import { extractYouTubeVideoId } from "@/lib/watch/youtube";
 
@@ -51,7 +51,7 @@ export default function RoomClient() {
   const skipEventsUntil = useRef(0);
   const lastPlayerState = useRef(-1);
   const seekTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const seekBufferTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const bufferingTimer = useRef<number | null>(null);
   const playbackStartTimer = useRef<number | null>(null);
   const countdownTimer = useRef<number | null>(null);
   const partnerDisconnectTimer = useRef<number | null>(null);
@@ -109,6 +109,11 @@ export default function RoomClient() {
     window.setTimeout(() => setToast(""), 2300);
   }, []);
 
+  function clearBufferingTimer() {
+    if (bufferingTimer.current !== null) window.clearTimeout(bufferingTimer.current);
+    bufferingTimer.current = null;
+  }
+
   function clearPlaybackTimers() {
     if (playbackStartTimer.current) clearTimeout(playbackStartTimer.current);
     if (countdownTimer.current) clearInterval(countdownTimer.current);
@@ -124,7 +129,10 @@ export default function RoomClient() {
     setRoom(snapshot);
     if (fromRemote) skipEventsUntil.current = Date.now() + 1500;
     const player = playerRef.current;
-    if (snapshot.playback_state !== "playing") clearPlaybackTimers();
+    if (snapshot.playback_state !== "playing") {
+      clearPlaybackTimers();
+      clearBufferingTimer();
+    }
     if (!player || !snapshot.current_video_id) return;
     const state = window.YT?.PlayerState;
     if (!state) return;
@@ -212,6 +220,25 @@ export default function RoomClient() {
     }
   }, [applySnapshot, code]);
 
+  const scheduleBufferingEscalation = useCallback(() => {
+    if (bufferingTimer.current !== null || roomRef.current?.playback_state !== "playing") return;
+    const startedAt = Date.now();
+    const escalateIfStillBuffering = () => {
+      const elapsed = Date.now() - startedAt;
+      if (!shouldEscalateBuffering(elapsed)) {
+        bufferingTimer.current = window.setTimeout(escalateIfStillBuffering, BUFFERING_GRACE_PERIOD_MS - elapsed);
+        return;
+      }
+      bufferingTimer.current = null;
+      const player = playerRef.current;
+      const active = roomRef.current;
+      if (player && player.getPlayerState() === window.YT?.PlayerState.BUFFERING && active?.playback_state === "playing") {
+        void postAction("buffering", { position: player.getCurrentTime() });
+      }
+    };
+    bufferingTimer.current = window.setTimeout(escalateIfStillBuffering, BUFFERING_GRACE_PERIOD_MS);
+  }, [postAction]);
+
   const refreshRoom = useCallback(async () => {
     const response = await fetch(`/api/rooms/${code}`, { cache: "no-store" });
     const data = await response.json();
@@ -292,8 +319,10 @@ export default function RoomClient() {
             partnerDisconnectTimer.current = window.setTimeout(() => {
               partnerDisconnectTimer.current = null;
               const player = playerRef.current;
-              if (roomRef.current?.playback_state === "playing") void postAction("disconnect", { position: player?.getCurrentTime() ?? roomRef.current.current_position });
-            }, 2_500);
+              if (partnerOnline.current === false && roomRef.current?.playback_state === "playing") {
+                void postAction("disconnect", { position: player?.getCurrentTime() ?? roomRef.current.current_position });
+              }
+            }, BUFFERING_GRACE_PERIOD_MS);
           }
           if (!remote) setStatus("الغرفة ما زالت تستناك 🍿");
         });
@@ -319,7 +348,7 @@ export default function RoomClient() {
       alive = false;
       if (activeChannel && supabaseRef.current) void supabaseRef.current.removeChannel(activeChannel);
       if (seekTimer.current) clearTimeout(seekTimer.current);
-      if (seekBufferTimer.current) clearTimeout(seekBufferTimer.current);
+      clearBufferingTimer();
       if (playbackStartTimer.current) clearTimeout(playbackStartTimer.current);
       if (countdownTimer.current) clearInterval(countdownTimer.current);
       if (partnerDisconnectTimer.current) window.clearTimeout(partnerDisconnectTimer.current);
@@ -371,6 +400,7 @@ export default function RoomClient() {
       const currentRoom = roomRef.current;
       const player = playerRef.current;
       if (!currentRoom || !player || payload?.version !== currentRoom.state_version || currentRoom.playback_state !== "playing") return;
+      if (player.getPlayerState() === window.YT?.PlayerState.BUFFERING) return;
       const remotePosition = Number(payload.position) + Math.max(0, (Date.now() - Number(payload.sentAt)) / 1000) * Number(payload.rate || 1);
       if (Math.abs(remotePosition - player.getCurrentTime()) > 1.5) {
         engine.current.markRemoteApply(1200);
@@ -419,22 +449,12 @@ export default function RoomClient() {
             if (!states || !player) return;
             const previous = lastPlayerState.current;
             lastPlayerState.current = event.data;
-            if (Date.now() < skipEventsUntil.current || engine.current.isApplyingRemoteState) return;
             if (event.data === states.BUFFERING) {
-              const reportBuffering = async () => {
-                const active = roomRef.current;
-                if (player.getPlayerState() === states.BUFFERING && active?.playback_state === "playing") {
-                  await postAction("buffering", { position: player.getCurrentTime() });
-                }
-              };
-              if (Date.now() < seekingUntil.current) {
-                if (seekBufferTimer.current) clearTimeout(seekBufferTimer.current);
-                seekBufferTimer.current = setTimeout(() => { void reportBuffering(); }, Math.max(250, seekingUntil.current - Date.now() + 500));
-                return;
-              }
-              await reportBuffering();
+              scheduleBufferingEscalation();
               return;
             }
+            clearBufferingTimer();
+            if (Date.now() < skipEventsUntil.current || engine.current.isApplyingRemoteState) return;
             if (event.data === states.PLAYING) {
               const active = roomRef.current;
               if (active?.playback_state === "buffering") {
@@ -442,8 +462,16 @@ export default function RoomClient() {
                 await postAction("ready", { position: player.getCurrentTime() });
                 return;
               }
+              if (previous === states.BUFFERING && active?.playback_state === "playing") {
+                if (engine.current.needsSeek(player.getCurrentTime(), active)) {
+                  seekingUntil.current = Date.now() + 1_200;
+                  engine.current.markRemoteApply(1_600);
+                  player.seekTo(engine.current.sharedPosition(active), true);
+                }
+                setStatus("رجعنا نتفرجو مع بعض ❤️");
+                return;
+              }
               if (active?.playback_state !== "playing") await postAction("play", { position: player.getCurrentTime() });
-              if (previous === states.BUFFERING) await postAction("ready", { position: player.getCurrentTime() });
               setStatus("نتفرجو مع بعض ❤️");
               return;
             }
@@ -465,7 +493,7 @@ export default function RoomClient() {
     }
     void loadPlayer().catch((caught) => setError(caught instanceof Error ? caught.message : "مشغل الفيديو غير متاح."));
     return () => { cancelled = true; };
-  }, [room?.current_video_id, postAction]);
+  }, [room?.current_video_id, postAction, scheduleBufferingEscalation]);
 
   async function setRoomVideo() {
     const videoId = extractYouTubeVideoId(videoUrl);
