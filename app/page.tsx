@@ -1,13 +1,5 @@
-import { redirect } from "next/navigation";
-import { getCurrentMember } from "@/lib/auth/current-member";
-import { isSupabaseConfigured } from "@/lib/supabase/env";
+import TogetherHome from "@/components/together/together-home";
 
-export const dynamic = "force-dynamic";
-
-export default async function IndexPage() {
-  if (isSupabaseConfigured()) {
-    const member = await getCurrentMember();
-    if (member) redirect("/world");
-  }
-  redirect("/login");
+export default function HomePage() {
+  return <TogetherHome />;
 }
