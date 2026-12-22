@@ -693,14 +693,14 @@ export default function RoomClient() {
         </section>
 
         <AnimatePresence>
-          {chatOpen && <motion.aside className="chat-panel" initial={{ opacity: 0, x: 16 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 16 }} transition={{ duration: .2 }}>
+          {chatOpen && <motion.aside className="chat-panel" dir="rtl" initial={{ opacity: 0, x: 16 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 16 }} transition={{ duration: .2 }}>
             <div className="chat-header"><div><span className="chat-heading">CHAT</span><small><span className="live-dot" /> {partner ? "عضوان في الغرفة" : "في انتظار ضيف"}</small></div><button className="chat-close" onClick={() => setChatOpen(false)} aria-label="Close chat"><X size={16} /></button></div>
             <div className="chat-messages"><div className="chat-intro"><span className="chat-heart">♥</span><b>رسائل الغرفة</b><p>تظهر الرسائل داخل هذه الغرفة فقط.</p></div>
-              {messages.map((message) => <div className={`chat-message ${message.sender_id === userId ? "mine" : "theirs"}`} key={message.id}><div className="message-meta"><b>{message.sender_id === userId ? "You" : message.display_name}</b><span>{new Date(message.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>{message.sender_id === userId && <button onClick={() => void deleteMessage(message.id)} aria-label="Delete message"><X size={12} /></button>}</div><p>{message.content}</p></div>)}
+              {messages.map((message) => <div className={`chat-message ${message.sender_id === userId ? "mine" : "theirs"}`} key={message.id}><div className="message-meta"><b>{message.sender_id === userId ? "أنت" : message.display_name}</b><span>{new Date(message.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>{message.sender_id === userId && <button onClick={() => void deleteMessage(message.id)} aria-label="Delete message"><X size={12} /></button>}</div><p dir="auto">{message.content}</p></div>)}
               <div ref={chatEndRef} />
             </div>
             <div className="emoji-row">{EMOJIS.map((emoji) => <button key={emoji} onClick={() => void chooseReaction(emoji)}>{emoji}</button>)}</div>
-            <form className="chat-compose" onSubmit={sendMessage}><input value={messageText} maxLength={500} onChange={(event) => setMessageText(event.target.value)} placeholder="اكتب رسالة..." aria-label="Write a message" /><button disabled={!messageText.trim() || sending} aria-label="Send message">{sending ? <LoaderCircle className="spin" size={16} /> : <Send size={16} />}</button></form>
+            <form className="chat-compose" onSubmit={sendMessage}><input dir="auto" value={messageText} maxLength={500} onChange={(event) => setMessageText(event.target.value)} placeholder="اكتب رسالة..." aria-label="اكتب رسالة" /><button disabled={!messageText.trim() || sending} aria-label="Send message">{sending ? <LoaderCircle className="spin" size={16} /> : <Send size={16} />}</button></form>
           </motion.aside>}
         </AnimatePresence>
       </div>
