@@ -2,9 +2,9 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "TOGETHER — a little cinema for two",
-    short_name: "TOGETHER 🍿",
-    description: "Watch together, wherever you are.",
+    name: "Love Asia",
+    short_name: "Love Asia",
+    description: "نحبك يا آسيا ❤️ — غرفة خاصة لمشاهدة فيديوهات YouTube.",
     start_url: "/",
     display: "standalone",
     background_color: "#0d0d11",

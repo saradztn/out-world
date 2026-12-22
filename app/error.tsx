@@ -9,7 +9,7 @@ export default function GlobalError({ error, reset }: { error: Error & { digest?
     <main className="error-page">
       <section className="error-card">
         <span className="error-icon"><Popcorn size={23} /></span>
-        <p className="eyebrow">TOGETHER 🍿</p>
+        <p className="eyebrow">Love Asia</p>
         <h1>صار مشكل صغير.</h1>
         <p>ما قدرناش نفتحوا هذي الصفحة هاد المرة. جرّبوا من جديد.</p>
         <button className="button-primary" onClick={() => reset()}><RefreshCw size={15} /> جرّب مرة أخرى</button>

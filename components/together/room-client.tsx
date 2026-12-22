@@ -26,7 +26,7 @@ const THEMES = [
 ];
 const EMOJIS = ["❤️", "😂", "😭", "😮", "🔥"];
 const YT_SCRIPT = "https://www.youtube.com/iframe_api";
-const brandName = (process.env.NEXT_PUBLIC_APP_NAME || "TOGETHER 🍿").replace(/\s*🍿$/, "").trim() || "TOGETHER";
+const brandName = process.env.NEXT_PUBLIC_APP_NAME?.trim() || "Love Asia";
 
 function formatTime(seconds: number) {
   if (!Number.isFinite(seconds) || seconds < 0) return "0:00";
@@ -63,7 +63,7 @@ export default function RoomClient() {
   const [userId, setUserId] = useState("");
   const [participants, setParticipants] = useState<WatchParticipant[]>([]);
   const [messages, setMessages] = useState<WatchMessage[]>([]);
-  const [status, setStatus] = useState("نحضّروا السينما...");
+  const [status, setStatus] = useState("جارٍ تجهيز الغرفة...");
   const [error, setError] = useState("");
   const [playerReady, setPlayerReady] = useState(false);
   const playerReadyRef = useRef(false);
@@ -139,18 +139,18 @@ export default function RoomClient() {
     engine.current.markRemoteApply(1600);
     if (snapshot.playback_state === "loading") {
       if (previousVideoId !== snapshot.current_video_id) player.cueVideoById(snapshot.current_video_id, 0);
-      setStatus("الفيديو يتحمّل عند الطرفين...");
+      setStatus("جارٍ تحميل الفيديو.");
       return;
     }
     if (snapshot.playback_state === "buffering") {
       if (!localBuffering.current) player.pauseVideo();
-      setStatus(eventAction === "disconnect" ? "اتصال صاحبك تقطع، نستنّاو يرجع ❤️" : localBuffering.current ? "نستناو الإنترنت عندك يرجع، الفيلم متوقف عند الاثنين 🍿" : "صاحبك عنده شوية Buffering، نستنّاو معاه 🍿");
+      setStatus(eventAction === "disconnect" ? "انقطع اتصال الطرف الآخر؛ ننتظر عودته." : localBuffering.current ? "الفيديو متوقف حتى يعود اتصالك." : "يوجد تأخير في اتصال الطرف الآخر.");
       return;
     }
     if (snapshot.playback_state === "ended") {
       player.pauseVideo();
       player.seekTo(snapshot.current_position, true);
-      setStatus("الفيلم كمل — تختارو واحد جديد؟");
+      setStatus("انتهى الفيديو.");
       return;
     }
     const targetPosition = engine.current.sharedPosition(snapshot);
@@ -173,14 +173,14 @@ export default function RoomClient() {
           setCountdown(remaining);
           if (remaining === 0 && countdownTimer.current) clearInterval(countdownTimer.current);
         }, 150);
-        setStatus("نبدأو مع بعض...");
+        setStatus("جاري بدء التشغيل...");
         playbackStartTimer.current = window.setTimeout(() => {
           playbackStartTimer.current = null;
           player.playVideo();
           setCountdown(0);
         }, wait);
       } else {
-        setStatus("نتفرجو مع بعض ❤️");
+        setStatus("الفيديو يعمل.");
         if (player.getPlayerState() !== state.PLAYING) player.playVideo();
       }
       return;
@@ -257,7 +257,7 @@ export default function RoomClient() {
     async function initialize() {
       try {
         const invitedName = new URLSearchParams(window.location.search).get("name");
-        const safeInviteName = invitedName === "Raouf" || invitedName === "Asia" ? invitedName : null;
+        const safeInviteName = invitedName === "Asia" ? invitedName : null;
         const savedName = window.localStorage.getItem("together-display-name") || safeInviteName || "Asia";
         window.localStorage.setItem("together-display-name", savedName);
         const savedTheme = window.localStorage.getItem("together-theme");
@@ -272,7 +272,7 @@ export default function RoomClient() {
         if (!joined.ok) throw new Error(joinData.error ?? "الغرفة غير موجودة.");
         const data = await refreshRoom();
         if (!alive) return;
-        setStatus(data.room.current_video_id ? "نحضّروا الفيلم..." : "الغرفة تستنى في رابط فيلم 🍿");
+        setStatus(data.room.current_video_id ? "جارٍ تجهيز الفيديو..." : "أضف رابط فيديو للبدء.");
         const channel = supabase.channel(`watch:${data.room.id}`, { config: { private: true, presence: { key: user.id } } });
         activeChannel = channel;
         channelRef.current = channel;
@@ -281,10 +281,10 @@ export default function RoomClient() {
           const actorId = String(payload.actorId ?? "");
           if (actorId === user.id && payload.action === "buffering") localBuffering.current = true;
           if (actorId === user.id && payload.action === "ready") localBuffering.current = false;
-          if (actorId !== user.id && payload.action === "pause") flashToast("صاحبك وقف الفيلم شويّة.");
-          if (actorId !== user.id && payload.action === "play") flashToast("رجعنا نتفرجو مع بعض ❤️");
-          if (actorId !== user.id && payload.action === "video") flashToast("صاحبك اختار فيديو جديد 🍿");
-          if (actorId !== user.id && payload.action === "buffering") flashToast("صاحبك عنده مشكل في الإنترنت، نستنّاو معاه.");
+          if (actorId !== user.id && payload.action === "pause") flashToast("تم إيقاف الفيديو.");
+          if (actorId !== user.id && payload.action === "play") flashToast("استؤنف التشغيل.");
+          if (actorId !== user.id && payload.action === "video") flashToast("تم تغيير الفيديو.");
+          if (actorId !== user.id && payload.action === "buffering") flashToast("يوجد تأخير في اتصال الطرف الآخر.");
           applySnapshot(payload.room as RoomSnapshot, payload.eventId as string, true, payload.action as WatchAction);
           if (payload.action === "ready") setParticipants((items) => items.map((person) => person.user_id === actorId ? { ...person, is_ready: true, is_buffering: false } : person));
           if (payload.action === "buffering") setParticipants((items) => items.map((person) => person.user_id === actorId ? { ...person, is_ready: false, is_buffering: true } : person));
@@ -310,7 +310,7 @@ export default function RoomClient() {
           setParticipants((list) => list.map((person) => ({ ...person, online: onlineIds.has(person.user_id) } as WatchParticipant)));
           const remote = [...onlineIds].some((id) => id !== user.id);
           const previousRemote = partnerOnline.current;
-          if (previousRemote !== null && previousRemote !== remote) flashToast(remote ? "صاحبك دخل الغرفة 🍿" : "انقطع اتصال صاحبك، نستنّاو يرجع ❤️");
+          if (previousRemote !== null && previousRemote !== remote) flashToast(remote ? "انضم الطرف الآخر إلى الغرفة." : "انقطع اتصال الطرف الآخر؛ ننتظر عودته.");
           partnerOnline.current = remote;
           if (remote && partnerDisconnectTimer.current) {
             window.clearTimeout(partnerDisconnectTimer.current);
@@ -324,7 +324,7 @@ export default function RoomClient() {
               }
             }, BUFFERING_GRACE_PERIOD_MS);
           }
-          if (!remote) setStatus("الغرفة ما زالت تستناك 🍿");
+          if (!remote) setStatus("في انتظار انضمام الطرف الآخر.");
         });
         channel.subscribe(async (state) => {
           if (state === "SUBSCRIBED") {
@@ -440,7 +440,7 @@ export default function RoomClient() {
             if (current?.current_video_id) {
               playerRef.current?.cueVideoById(current.current_video_id, current.current_position);
               await postAction("ready", { position: current.current_position });
-              setStatus("الفيديو جاهز — نستنّاو الطرف الثاني 🍿");
+              setStatus("الفيديو جاهز.");
             }
           },
           onStateChange: async (event: PlayerStateEvent) => {
@@ -468,11 +468,11 @@ export default function RoomClient() {
                   engine.current.markRemoteApply(1_600);
                   player.seekTo(engine.current.sharedPosition(active), true);
                 }
-                setStatus("رجعنا نتفرجو مع بعض ❤️");
+                setStatus("استؤنف التشغيل.");
                 return;
               }
               if (active?.playback_state !== "playing") await postAction("play", { position: player.getCurrentTime() });
-              setStatus("نتفرجو مع بعض ❤️");
+              setStatus("الفيديو يعمل.");
               return;
             }
             if (event.data === states.PAUSED && roomRef.current?.playback_state === "playing") {
@@ -503,7 +503,7 @@ export default function RoomClient() {
     const result = await postAction("video", { videoId, position: 0 });
     if (result) {
       setVideoUrl("");
-      setStatus("الفيلم يتحمّل عند الطرفين...");
+      setStatus("جارٍ تحميل الفيديو.");
     }
     setBusyVideo(false);
   }
@@ -601,9 +601,8 @@ export default function RoomClient() {
   }
 
   async function shareRoom() {
-    const guestName = currentParticipant?.display_name === "Raouf" ? "Asia" : "Raouf";
-    const url = `${window.location.origin}/room/${code}?name=${guestName}`;
-    if (navigator.share) { try { await navigator.share({ title: "TOGETHER 🍿", text: "غرفتنا تستناك — نتفرجو مع بعض ❤️", url }); } catch { /* share sheet dismissed */ } }
+    const url = `${window.location.origin}/room/${code}?name=Asia`;
+    if (navigator.share) { try { await navigator.share({ title: "Love Asia", text: "نحبك يا آسيا ❤️", url }); } catch { /* share sheet dismissed */ } }
     else { try { await navigator.clipboard.writeText(url); flashToast("نسخنا رابط الغرفة ❤️"); } catch { flashToast(url); } }
   }
 
@@ -661,15 +660,15 @@ export default function RoomClient() {
 
       <div className={`cinema-content ${chatOpen ? "with-chat" : ""}`}>
         <section className="player-column">
-          <div className="watch-status-line"><div className="watch-title"><span className="film-status-dot" />{room?.current_video_id ? "NOW WATCHING TOGETHER" : "YOUR PRIVATE CINEMA"}</div><span className="watch-status-copy">{status}</span></div>
+          <div className="watch-status-line"><div className="watch-title"><span className="film-status-dot" />{room?.current_video_id ? "NOW PLAYING" : "WATCH ROOM"}</div><span className="watch-status-copy">{status}</span></div>
           <div className="player-stage-wrap">
             <div className={`player-stage ${!room?.current_video_id ? "empty-stage" : ""}`}>
-              {room?.current_video_id ? <div ref={hostRef} className="youtube-host" /> : <div className="empty-state"><div className="empty-reel"><Clapperboard size={34} /></div><span className="empty-kicker">THE SCREEN IS YOURS</span><h1>فيلمكم يبدأ من هنا.</h1><p>الصقوا رابط YouTube، ونوجدوا الفشار 🍿</p></div>}
-              {room?.current_video_id && (!playerReady || room.playback_state === "loading") && <div className="player-loading"><LoaderCircle className="spin" size={30} /><span>نحمّلو الشاشة...</span></div>}
-              {room?.playback_state === "buffering" && <div className="buffer-overlay"><div className="buffer-orbit"><LoaderCircle className="spin" size={27} /></div><b>{partner?.display_name ?? "صاحبك"} عنده إنترنت ضعيف شويّة</b><span>نوقفو معاه حتى يجهز ❤️</span></div>}
-              {countdown > 0 && <div className="countdown-overlay"><span>TOGETHER IN</span><strong>{countdown}</strong><small>ثواني ونبدأو ❤️</small></div>}
+              {room?.current_video_id ? <div ref={hostRef} className="youtube-host" /> : <div className="empty-state"><div className="empty-reel"><Clapperboard size={34} /></div><span className="empty-kicker">YOUTUBE</span><h1>أضف فيديو.</h1><p>ألصق رابط YouTube لإضافته للغرفة.</p></div>}
+              {room?.current_video_id && (!playerReady || room.playback_state === "loading") && <div className="player-loading"><LoaderCircle className="spin" size={30} /><span>جارٍ تحميل الفيديو...</span></div>}
+              {room?.playback_state === "buffering" && <div className="buffer-overlay"><div className="buffer-orbit"><LoaderCircle className="spin" size={27} /></div><b>يوجد تأخير في اتصال {partner?.display_name ?? "الطرف الآخر"}.</b><span>سيستأنف التشغيل بعد عودة الاتصال.</span></div>}
+              {countdown > 0 && <div className="countdown-overlay"><span>STARTING IN</span><strong>{countdown}</strong><small>ثوانٍ على بدء التشغيل</small></div>}
               <div className="reaction-layer" aria-live="polite">{reactions.map((item, index) => <span key={item.id} className={`floating-reaction reaction-${index % 5}`}>{item.emoji}</span>)}</div>
-              {room?.current_video_id && <div className="player-top-overlay"><div className="watching-live"><span className="live-dot" /> WATCHING TOGETHER</div>{partner ? <span className="partner-watching">{partner.display_name} {((partner as WatchParticipant & { online?: boolean }).online) ? "قاعد يتفرج" : "يرجع بعد شوي"}</span> : <span className="partner-watching">الغرفة تستنى في صاحبك</span>}</div>}
+              {room?.current_video_id && <div className="player-top-overlay"><div className="watching-live"><span className="live-dot" /> PLAYING</div>{partner ? <span className="partner-watching">{partner.display_name} {((partner as WatchParticipant & { online?: boolean }).online) ? "متصل" : "غير متصل"}</span> : <span className="partner-watching">في انتظار انضمام ضيف.</span>}</div>}
               {room?.current_video_id && <div className="player-control-overlay">
                 <div className="progress-row"><span>{formatTime(playbackTime)}</span><input aria-label="Seek video" disabled={controlsLocked} type="range" min={0} max={duration || 100} step={1} value={Math.min(playbackTime, duration || 100)} onChange={(event) => handleProgress(Number(event.target.value))} style={{ "--progress": `${duration ? (playbackTime / duration) * 100 : 0}%` } as React.CSSProperties} /><span>{formatTime(duration)}</span></div>
                 <div className="control-row">
@@ -682,37 +681,37 @@ export default function RoomClient() {
           </div>
 
           <div className="screen-underbar">
-            <div className="underbar-left"><div className="underbar-icon"><Clapperboard size={15} /></div><div><b>{room?.current_video_id ? "ليلة سينما حلوة" : "غرفتكم الخاصة"}</b><span>{room?.playback_state === "buffering" ? "نستناو الاتصال يرجع" : partner ? "شخصان، شاشة وحدة" : "ابعث الرمز لصاحبك"}</span></div></div>
+            <div className="underbar-left"><div className="underbar-icon"><Clapperboard size={15} /></div><div><b>{room?.current_video_id ? "الفيديو" : "غرفة المشاهدة"}</b><span>{room?.playback_state === "buffering" ? "في انتظار عودة الاتصال" : partner ? "مشاركان في الغرفة" : "أرسل الرمز للانضمام"}</span></div></div>
             <div className="underbar-actions"><button className="round-action" onClick={() => setChatOpen((value) => !value)} aria-label="Toggle chat"><MessageCircle size={17} /><span>Chat</span></button><button className="round-action" onClick={() => setThemeOpen((value) => !value)} aria-label="Choose theme"><Sparkles size={17} /><span>Theme</span></button><button className="round-action" onClick={() => setSettingsOpen(true)} aria-label="Room settings"><Settings2 size={17} /><span>Settings</span></button></div>
           </div>
 
           <div className="room-tools">
             <div className="video-url-box"><div className="url-icon"><Link2 size={16} /></div><input aria-label="YouTube link" value={videoUrl} onChange={(event) => { setVideoUrl(event.target.value); setVideoError(""); }} placeholder="الصق رابط YouTube هنا..." onKeyDown={(event) => { if (event.key === "Enter") void setRoomVideo(); }} /><button disabled={!videoUrl.trim() || busyVideo || (!isHost && room?.host_controls_only && !room?.allow_guest_video_change)} onClick={() => void setRoomVideo()}>{busyVideo ? <LoaderCircle className="spin" size={15} /> : <><span>حمّل الفيديو</span><Play size={13} fill="currentColor" /></>}</button></div>
             {videoError && <div className="video-error" role="alert">{videoError}</div>}
-            <div className="room-tool-right"><div className="ready-status"><span className={readyCount === 2 ? "ready-check" : "ready-wait"}>{readyCount === 2 ? <Check size={12} /> : <LoaderCircle size={12} className="spin" />}</span><span>{readyCount}/2 جاهزين</span></div><button className="start-together" disabled={!canStart} onClick={handlePlayPause}><Play size={13} fill="currentColor" /> Start Together</button></div>
+            <div className="room-tool-right"><div className="ready-status"><span className={readyCount === 2 ? "ready-check" : "ready-wait"}>{readyCount === 2 ? <Check size={12} /> : <LoaderCircle size={12} className="spin" />}</span><span>{readyCount}/2 جاهزين</span></div><button className="start-together" disabled={!canStart} onClick={handlePlayPause}><Play size={13} fill="currentColor" /> تشغيل</button></div>
           </div>
         </section>
 
         <AnimatePresence>
           {chatOpen && <motion.aside className="chat-panel" initial={{ opacity: 0, x: 16 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 16 }} transition={{ duration: .2 }}>
-            <div className="chat-header"><div><span className="chat-heading">THE LOUNGE</span><small><span className="live-dot" /> {partner ? "just you two" : "waiting for your person"}</small></div><button className="chat-close" onClick={() => setChatOpen(false)} aria-label="Close chat"><X size={16} /></button></div>
-            <div className="chat-messages"><div className="chat-intro"><span className="chat-heart">♥</span><b>رسائل الغرفة</b><p>الكلام الحلو يزيد الفيلم حلاوة.</p></div>
+            <div className="chat-header"><div><span className="chat-heading">CHAT</span><small><span className="live-dot" /> {partner ? "عضوان في الغرفة" : "في انتظار ضيف"}</small></div><button className="chat-close" onClick={() => setChatOpen(false)} aria-label="Close chat"><X size={16} /></button></div>
+            <div className="chat-messages"><div className="chat-intro"><span className="chat-heart">♥</span><b>رسائل الغرفة</b><p>تظهر الرسائل داخل هذه الغرفة فقط.</p></div>
               {messages.map((message) => <div className={`chat-message ${message.sender_id === userId ? "mine" : "theirs"}`} key={message.id}><div className="message-meta"><b>{message.sender_id === userId ? "You" : message.display_name}</b><span>{new Date(message.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>{message.sender_id === userId && <button onClick={() => void deleteMessage(message.id)} aria-label="Delete message"><X size={12} /></button>}</div><p>{message.content}</p></div>)}
               <div ref={chatEndRef} />
             </div>
             <div className="emoji-row">{EMOJIS.map((emoji) => <button key={emoji} onClick={() => void chooseReaction(emoji)}>{emoji}</button>)}</div>
-            <form className="chat-compose" onSubmit={sendMessage}><input value={messageText} maxLength={500} onChange={(event) => setMessageText(event.target.value)} placeholder="قول حاجة حلوة..." aria-label="Write a message" /><button disabled={!messageText.trim() || sending} aria-label="Send message">{sending ? <LoaderCircle className="spin" size={16} /> : <Send size={16} />}</button></form>
+            <form className="chat-compose" onSubmit={sendMessage}><input value={messageText} maxLength={500} onChange={(event) => setMessageText(event.target.value)} placeholder="اكتب رسالة..." aria-label="Write a message" /><button disabled={!messageText.trim() || sending} aria-label="Send message">{sending ? <LoaderCircle className="spin" size={16} /> : <Send size={16} />}</button></form>
           </motion.aside>}
         </AnimatePresence>
       </div>
 
-      <footer className="cinema-footer"><span>TOGETHER <span className="footer-heart">♥</span> A LITTLE CINEMA FOR TWO</span><span>ROOM EXPIRES {room?.expires_at ? new Date(room.expires_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "—"}</span></footer>
+      <footer className="cinema-footer"><span>Love Asia</span><span>تنتهي الغرفة {room?.expires_at ? new Date(room.expires_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "—"}</span></footer>
 
-      <AnimatePresence>{portrait && <motion.div className="rotate-overlay" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}><div className="rotate-card"><div className="rotate-phone">▯<i /></div><span className="eyebrow">A WIDER SCREEN AWAITS</span><h2>دوّر تلفونك أفقياً</h2><p>ليلتكم السينمائية أحلى على الشاشة العريضة.</p><button className="button-primary" onClick={() => void rotateLandscape()}>ROTATE TO LANDSCAPE <Expand size={16} /></button><button className="rotate-dismiss" onClick={() => setPortrait(false)}>متابعة بالوضع الحالي</button></div></motion.div>}</AnimatePresence>
+      <AnimatePresence>{portrait && <motion.div className="rotate-overlay" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}><div className="rotate-card"><div className="rotate-phone">▯<i /></div><span className="eyebrow">LANDSCAPE</span><h2>أدر هاتفك أفقياً</h2><p>للمشاهدة على شاشة أوسع.</p><button className="button-primary" onClick={() => void rotateLandscape()}>تدوير الشاشة <Expand size={16} /></button><button className="rotate-dismiss" onClick={() => setPortrait(false)}>متابعة بالوضع الحالي</button></div></motion.div>}</AnimatePresence>
 
-      <AnimatePresence>{themeOpen && <motion.div className="mini-popover theme-popover" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 8 }}><div className="popover-title">اختاروا جوّ الليلة <button onClick={() => setThemeOpen(false)}><X size={14} /></button></div><div className="theme-grid">{THEMES.map((item) => <button key={item.id} onClick={() => void selectTheme(item.id)} className={localTheme === item.id ? "chosen" : ""}><i style={{ background: item.color }} />{item.name}{localTheme === item.id && <Check size={12} />}</button>)}</div></motion.div>}</AnimatePresence>
+      <AnimatePresence>{themeOpen && <motion.div className="mini-popover theme-popover" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 8 }}><div className="popover-title">المظهر <button onClick={() => setThemeOpen(false)}><X size={14} /></button></div><div className="theme-grid">{THEMES.map((item) => <button key={item.id} onClick={() => void selectTheme(item.id)} className={localTheme === item.id ? "chosen" : ""}><i style={{ background: item.color }} />{item.name}{localTheme === item.id && <Check size={12} />}</button>)}</div></motion.div>}</AnimatePresence>
 
-      <AnimatePresence>{settingsOpen && <motion.div className="modal-backdrop settings-backdrop" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onMouseDown={(event) => { if (event.target === event.currentTarget) setSettingsOpen(false); }}><motion.section className="room-modal settings-modal" initial={{ y: 14, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 10, opacity: 0 }}><button className="modal-close icon-button" onClick={() => setSettingsOpen(false)}><X size={17} /></button><div className="modal-icon"><Settings2 size={21} /></div><div className="eyebrow modal-eyebrow">ROOM PREFERENCES</div><h2>ليلتكم، قواعدكم.</h2><p>تغييرات التحكم تخص الغرفة كلها.</p><div className="setting-row"><div><b>Host Controls Only</b><small>المضيف وحده يتحكم بالفيديو</small></div><button className={`switch ${room?.host_controls_only ? "on" : ""}`} disabled={!isHost} onClick={() => void changeRoomSetting("host_controls_only", !room?.host_controls_only)} aria-pressed={room?.host_controls_only}><i /></button></div><div className="setting-row"><div><b>السماح بتغيير الفيديو</b><small>اسمح للطرف الثاني يختار الفيلم</small></div><button className={`switch ${room?.allow_guest_video_change ? "on" : ""}`} disabled={!isHost} onClick={() => void changeRoomSetting("allow_guest_video_change", !room?.allow_guest_video_change)} aria-pressed={room?.allow_guest_video_change}><i /></button></div><div className="settings-note"><ShieldCheck size={15} /> دخول الغرفة برمزها ما يكفي وحده للتحكم — كل ضيف له جلسة خاصة.</div></motion.section></motion.div>}</AnimatePresence>
+      <AnimatePresence>{settingsOpen && <motion.div className="modal-backdrop settings-backdrop" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onMouseDown={(event) => { if (event.target === event.currentTarget) setSettingsOpen(false); }}><motion.section className="room-modal settings-modal" initial={{ y: 14, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 10, opacity: 0 }}><button className="modal-close icon-button" onClick={() => setSettingsOpen(false)}><X size={17} /></button><div className="modal-icon"><Settings2 size={21} /></div><div className="eyebrow modal-eyebrow">إعدادات الغرفة</div><h2>إعدادات المشاهدة</h2><p>تغييرات التحكم تخص الغرفة كلها.</p><div className="setting-row"><div><b>Host Controls Only</b><small>المضيف وحده يتحكم بالفيديو</small></div><button className={`switch ${room?.host_controls_only ? "on" : ""}`} disabled={!isHost} onClick={() => void changeRoomSetting("host_controls_only", !room?.host_controls_only)} aria-pressed={room?.host_controls_only}><i /></button></div><div className="setting-row"><div><b>السماح بتغيير الفيديو</b><small>اسمح للطرف الثاني يختار الفيلم</small></div><button className={`switch ${room?.allow_guest_video_change ? "on" : ""}`} disabled={!isHost} onClick={() => void changeRoomSetting("allow_guest_video_change", !room?.allow_guest_video_change)} aria-pressed={room?.allow_guest_video_change}><i /></button></div><div className="settings-note"><ShieldCheck size={15} /> دخول الغرفة برمزها ما يكفي وحده للتحكم — كل ضيف له جلسة خاصة.</div></motion.section></motion.div>}</AnimatePresence>
 
       <AnimatePresence>{toast && <motion.div className="toast-message" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>{toast}</motion.div>}</AnimatePresence>
       {error && <div className="room-error" role="alert"><span>{error}</span><button onClick={() => setError("")}><X size={14} /></button></div>}

@@ -2,11 +2,11 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: `${process.env.NEXT_PUBLIC_APP_NAME || "TOGETHER 🍿"} — a little cinema for two`,
-  description: "بعيدين عن بعض، لكن نتفرجو مع بعض ❤️ — شاهدوا YouTube معاً في نفس اللحظة.",
-  applicationName: process.env.NEXT_PUBLIC_APP_NAME || "TOGETHER",
+  title: `${process.env.NEXT_PUBLIC_APP_NAME || "Love Asia"}`,
+  description: "نحبك يا آسيا ❤️ — غرفة خاصة لمشاهدة فيديوهات YouTube.",
+  applicationName: process.env.NEXT_PUBLIC_APP_NAME || "Love Asia",
   manifest: "/manifest.webmanifest",
-  appleWebApp: { capable: true, statusBarStyle: "black-translucent", title: "TOGETHER" },
+  appleWebApp: { capable: true, statusBarStyle: "black-translucent", title: "Love Asia" },
   icons: { icon: "/icon.svg", apple: "/icon.svg" },
   robots: { index: false, follow: false },
 };
