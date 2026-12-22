@@ -13,6 +13,7 @@
 - مشغل IFrame API الرسمي وتحكم مخصص: تشغيل/إيقاف، تقديم/رجوع 10 ثوانٍ، شريط التقدم، الصوت، السرعة، ملء الشاشة ووضع السينما.
 - `WatchSyncEngine` مستقل لقبول نسخ الحالة المتسلسلة، تجاهل التكرار، تصحيح الانحراف، ورسائل تحكم موثقة عبر RPC. يمنح buffering مهلة 25 ثانية قبل إيقاف التشغيل للطرفين، ثم يستأنف بعد جاهزية الاثنين وعدّ تنازلي قصير.
 - Broadcast خاص للتحكم والدردشة والتفاعلات، Presence للمشاركين المتصلين، وسجل دردشة محفوظ بسياسات RLS.
+- مشاركة موقع اختيارية لكل مشارك بعد موافقة المتصفح؛ يحفظ التطبيق آخر نقطة فقط داخل الغرفة، وتظهر لأعضائها في `/maps.html`، ويمكن إيقافها من إعدادات الغرفة.
 - عشرة ثيمات محلية، تفضيلات مضيف، مشاركة الرمز/الرابط، إرشاد Landscape اختياري وقفل اتجاه/Fullscreen عند دعم المتصفح.
 - manifest وService Worker وواجهة Offline احتياطية للتثبيت كتطبيق. **لا** يعني ذلك تشغيل YouTube بلا إنترنت.
 
@@ -24,7 +25,7 @@
    - `NEXT_PUBLIC_SUPABASE_URL`
    - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (مفتاح النشر العام الجديد أو anon key لمشروعك، مع RLS؛ ليس Service Role)
    - `NEXT_PUBLIC_APP_NAME` اختياري لتغيير اسم المنتج، و`NEXT_PUBLIC_APP_URL` للرابط الأساسي إذا لزم. لا يحتاج التطبيق إلى مفتاح Service Role لأن عمليات الغرف تعمل بجلسة الضيف الموثّقة.
-4. شغّل migration `supabase/migrations/202612200004_together_watch_rooms.sql` في Supabase SQL Editor. لا تضع أي مفاتيح في SQL أو Git.
+4. شغّل migrations بالترتيب في Supabase SQL Editor: `202612200004_together_watch_rooms.sql` ثم `202612200005_room_location_and_reclaim.sql`. أعد تطبيق `005` فقط إذا كان `004` مطبقاً مسبقاً. لا تضع أي مفاتيح في SQL أو Git.
 5. تأكد أن سياسات Realtime الخاصة بجدول `realtime.messages` مسموح تطبيقها في مشروع Supabase، وأن Broadcast/Presence مفعّلان. تعمل القنوات كـ private channels وتتطلب عضوية الغرفة.
 
 ```bash
@@ -45,7 +46,7 @@ npm run dev
 
 Migration الجديدة تنشئ `watch_rooms`, `watch_room_participants`, `watch_room_events`, `watch_room_messages`، وفهارسها وسياسات RLS ووظائف `create_watch_room`, `join_watch_room`, `watch_room_control`, `send_watch_room_message`, `leave_watch_room`, و`is_watch_room_member`، مع حدود لمحاولات الانضمام والرسائل. كل عملية حساسة تتطلب جلسة مستخدم وعضوية غرفة. لا يستخدم التطبيق مفتاح Supabase الإداري. رمز الغرفة يسمح بطلب الانضمام فقط؛ صلاحيات التحكم تُتحقق بعد انضمام Auth user. حذف الغرف المنتهية تلقائياً يحتاج مهمة مجدولة في Supabase (مثل pg_cron)؛ حتى إعدادها لا تسمح الـ API بالدخول بعد انتهاء الغرفة.
 
-المخططات الأقدم في `supabase/migrations/202612200001`–`003` تاريخية للنموذج السابق، ولم تعد صفحاتها أو واجهاتها ضمن التطبيق. المشروع يستخدم migration `004` لإضافة نظام الغرف إلى قاعدة Supabase نفسها. لا تحذف سجلات migrations مطبّقة من مشروع Supabase؛ شغّل `004` فقط على القاعدة الموجودة.
+المخططات الأقدم في `supabase/migrations/202612200001`–`003` تاريخية للنموذج السابق، ولم تعد صفحاتها أو واجهاتها ضمن التطبيق. أضف نظام الغرف عبر `004` ثم تحديث المقاعد والموقع عبر `005`. لا تحذف سجلات migrations مطبّقة من مشروع Supabase؛ شغّل كل migration غير مطبّقة بالترتيب.
 
 ## حدود دعم المتصفح / YouTube
 

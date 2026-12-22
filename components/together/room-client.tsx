@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowLeft, Check, Clapperboard, Copy, Expand, Link2, LoaderCircle, MessageCircle, Pause, Play, Send, Settings2, ShieldCheck, SkipBack, SkipForward, Sparkles, Users, Volume2, VolumeX, X } from "lucide-react";
+import { ArrowLeft, Check, Clapperboard, Copy, Expand, Link2, LoaderCircle, MapPin, MessageCircle, Pause, Play, Send, Settings2, ShieldCheck, SkipBack, SkipForward, Sparkles, Users, Volume2, VolumeX, X } from "lucide-react";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ensureGuestSession } from "@/lib/supabase/guest";
@@ -55,6 +55,8 @@ export default function RoomClient() {
   const playbackStartTimer = useRef<number | null>(null);
   const countdownTimer = useRef<number | null>(null);
   const partnerDisconnectTimer = useRef<number | null>(null);
+  const participantHeartbeat = useRef<number | null>(null);
+  const locationWatchId = useRef<number | null>(null);
   const seekingUntil = useRef(0);
   const localBuffering = useRef(false);
   const partnerOnline = useRef<boolean | null>(null);
@@ -88,6 +90,8 @@ export default function RoomClient() {
   const [countdown, setCountdown] = useState(0);
   const [now, setNow] = useState(0);
   const [connection, setConnection] = useState("connecting");
+  const [locationSharing, setLocationSharing] = useState(false);
+  const [locationStatus, setLocationStatus] = useState("");
   const [reactions, setReactions] = useState<Array<{ id: string; emoji: string }>>([]);
 
   const currentParticipant = participants.find((person) => person.user_id === userId);
@@ -272,6 +276,9 @@ export default function RoomClient() {
         if (!joined.ok) throw new Error(joinData.error ?? "الغرفة غير موجودة.");
         const data = await refreshRoom();
         if (!alive) return;
+        participantHeartbeat.current = window.setInterval(() => {
+          void fetch(`/api/rooms/${code}/heartbeat`, { method: "POST" });
+        }, 30_000);
         setStatus(data.room.current_video_id ? "جارٍ تجهيز الفيديو..." : "أضف رابط فيديو للبدء.");
         const channel = supabase.channel(`watch:${data.room.id}`, { config: { private: true, presence: { key: user.id } } });
         activeChannel = channel;
@@ -352,6 +359,8 @@ export default function RoomClient() {
       if (playbackStartTimer.current) clearTimeout(playbackStartTimer.current);
       if (countdownTimer.current) clearInterval(countdownTimer.current);
       if (partnerDisconnectTimer.current) window.clearTimeout(partnerDisconnectTimer.current);
+      if (participantHeartbeat.current !== null) window.clearInterval(participantHeartbeat.current);
+      if (locationWatchId.current !== null && navigator.geolocation) navigator.geolocation.clearWatch(locationWatchId.current);
     };
   }, [applySnapshot, code, flashToast, postAction, refreshRoom]);
 
@@ -590,6 +599,9 @@ export default function RoomClient() {
   }
 
   async function leaveRoom() {
+    if (locationWatchId.current !== null && navigator.geolocation) navigator.geolocation.clearWatch(locationWatchId.current);
+    locationWatchId.current = null;
+    await fetch(`/api/rooms/${code}/locations`, { method: "DELETE" }).catch(() => undefined);
     await fetch(`/api/rooms/${code}/leave`, { method: "POST" }).catch(() => undefined);
     if (supabaseRef.current && channelRef.current) await supabaseRef.current.removeChannel(channelRef.current);
     router.push("/");
@@ -604,6 +616,40 @@ export default function RoomClient() {
     const url = `${window.location.origin}/room/${code}?name=Asia`;
     if (navigator.share) { try { await navigator.share({ title: "Love Asia", text: "نحبك يا آسيا ❤️", url }); } catch { /* share sheet dismissed */ } }
     else { try { await navigator.clipboard.writeText(url); flashToast("نسخنا رابط الغرفة ❤️"); } catch { flashToast(url); } }
+  }
+
+  function startLocationSharing() {
+    if (!navigator.geolocation) {
+      setLocationStatus("هذا المتصفح لا يدعم تحديد الموقع.");
+      return;
+    }
+    setLocationStatus("بانتظار إذن الموقع من المتصفح...");
+    locationWatchId.current = navigator.geolocation.watchPosition(async (position) => {
+      try {
+        const response = await fetch(`/api/rooms/${code}/locations`, {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ latitude: position.coords.latitude, longitude: position.coords.longitude, accuracy: position.coords.accuracy }),
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error ?? "تعذر حفظ الموقع.");
+        setLocationSharing(true);
+        setLocationStatus("موقعك ظاهر لأعضاء هذه الغرفة فقط.");
+      } catch (caught) {
+        setLocationStatus(caught instanceof Error ? caught.message : "تعذر حفظ الموقع.");
+      }
+    }, (error) => {
+      locationWatchId.current = null;
+      setLocationSharing(false);
+      setLocationStatus(error.code === error.PERMISSION_DENIED ? "لم تسمح بمشاركة موقعك." : "تعذر الحصول على الموقع؛ تحقق من إعدادات الجهاز.");
+    }, { enableHighAccuracy: true, maximumAge: 15_000, timeout: 20_000 });
+  }
+
+  async function stopLocationSharing() {
+    if (locationWatchId.current !== null && navigator.geolocation) navigator.geolocation.clearWatch(locationWatchId.current);
+    locationWatchId.current = null;
+    setLocationSharing(false);
+    setLocationStatus("تم إيقاف مشاركة الموقع.");
+    await fetch(`/api/rooms/${code}/locations`, { method: "DELETE" }).catch(() => undefined);
   }
 
   async function toggleFullscreen() {
@@ -711,7 +757,7 @@ export default function RoomClient() {
 
       <AnimatePresence>{themeOpen && <motion.div className="mini-popover theme-popover" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 8 }}><div className="popover-title">المظهر <button onClick={() => setThemeOpen(false)}><X size={14} /></button></div><div className="theme-grid">{THEMES.map((item) => <button key={item.id} onClick={() => void selectTheme(item.id)} className={localTheme === item.id ? "chosen" : ""}><i style={{ background: item.color }} />{item.name}{localTheme === item.id && <Check size={12} />}</button>)}</div></motion.div>}</AnimatePresence>
 
-      <AnimatePresence>{settingsOpen && <motion.div className="modal-backdrop settings-backdrop" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onMouseDown={(event) => { if (event.target === event.currentTarget) setSettingsOpen(false); }}><motion.section className="room-modal settings-modal" initial={{ y: 14, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 10, opacity: 0 }}><button className="modal-close icon-button" onClick={() => setSettingsOpen(false)}><X size={17} /></button><div className="modal-icon"><Settings2 size={21} /></div><div className="eyebrow modal-eyebrow">إعدادات الغرفة</div><h2>إعدادات المشاهدة</h2><p>تغييرات التحكم تخص الغرفة كلها.</p><div className="setting-row"><div><b>Host Controls Only</b><small>المضيف وحده يتحكم بالفيديو</small></div><button className={`switch ${room?.host_controls_only ? "on" : ""}`} disabled={!isHost} onClick={() => void changeRoomSetting("host_controls_only", !room?.host_controls_only)} aria-pressed={room?.host_controls_only}><i /></button></div><div className="setting-row"><div><b>السماح بتغيير الفيديو</b><small>اسمح للطرف الثاني يختار الفيلم</small></div><button className={`switch ${room?.allow_guest_video_change ? "on" : ""}`} disabled={!isHost} onClick={() => void changeRoomSetting("allow_guest_video_change", !room?.allow_guest_video_change)} aria-pressed={room?.allow_guest_video_change}><i /></button></div><div className="settings-note"><ShieldCheck size={15} /> دخول الغرفة برمزها ما يكفي وحده للتحكم — كل ضيف له جلسة خاصة.</div></motion.section></motion.div>}</AnimatePresence>
+      <AnimatePresence>{settingsOpen && <motion.div className="modal-backdrop settings-backdrop" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onMouseDown={(event) => { if (event.target === event.currentTarget) setSettingsOpen(false); }}><motion.section className="room-modal settings-modal" initial={{ y: 14, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 10, opacity: 0 }}><button className="modal-close icon-button" onClick={() => setSettingsOpen(false)}><X size={17} /></button><div className="modal-icon"><Settings2 size={21} /></div><div className="eyebrow modal-eyebrow">إعدادات الغرفة</div><h2>إعدادات المشاهدة</h2><p>تغييرات التحكم تخص الغرفة كلها.</p><div className="setting-row"><div><b>Host Controls Only</b><small>المضيف وحده يتحكم بالفيديو</small></div><button className={`switch ${room?.host_controls_only ? "on" : ""}`} disabled={!isHost} onClick={() => void changeRoomSetting("host_controls_only", !room?.host_controls_only)} aria-pressed={room?.host_controls_only}><i /></button></div><div className="setting-row"><div><b>السماح بتغيير الفيديو</b><small>اسمح للطرف الثاني يختار الفيلم</small></div><button className={`switch ${room?.allow_guest_video_change ? "on" : ""}`} disabled={!isHost} onClick={() => void changeRoomSetting("allow_guest_video_change", !room?.allow_guest_video_change)} aria-pressed={room?.allow_guest_video_change}><i /></button></div><div className="location-share"><div><b><MapPin size={14} /> مشاركة موقعي</b><p>تبدأ فقط بعد موافقتك. يُحفظ آخر موقع لأعضاء الغرفة، لا سجلّ الحركة؛ أوقف المشاركة متى شئت.</p>{locationStatus && <small role="status">{locationStatus}</small>}</div><button className="location-button" onClick={() => locationSharing ? void stopLocationSharing() : startLocationSharing()}>{locationSharing ? "إيقاف المشاركة" : "السماح بالموقع"}</button></div><a className="location-map-link" href={`/maps.html?room=${code}`}>فتح الخريطة واختيار الاسم</a><div className="settings-note"><ShieldCheck size={15} /> دخول الغرفة برمزها ما يكفي وحده للتحكم — كل ضيف له جلسة خاصة.</div></motion.section></motion.div>}</AnimatePresence>
 
       <AnimatePresence>{toast && <motion.div className="toast-message" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>{toast}</motion.div>}</AnimatePresence>
       {error && <div className="room-error" role="alert"><span>{error}</span><button onClick={() => setError("")}><X size={14} /></button></div>}

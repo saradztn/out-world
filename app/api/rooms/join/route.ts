@@ -14,7 +14,10 @@ export async function POST(request: Request) {
     const { data: { user }, error: authError } = await supabase.auth.getUser();
     if (authError || !user) return apiError("جلسة الضيف غير جاهزة.", 401);
     const { data, error } = await supabase.rpc("join_watch_room", { p_room_code: code, p_display_name: displayName });
-    if (error || !data) return apiError(friendlyDatabaseError(error?.message ?? ""), 404);
+    if (error || !data) {
+      const message = error?.message ?? "";
+      return apiError(friendlyDatabaseError(message), message.includes("room_full") ? 409 : 404);
+    }
     if (data.error === "rate_limited") return apiError("حاولت رموز بزاف في وقت قصير؛ استنى دقيقة ثم جرّب.", 429);
     return Response.json({ room: data });
   } catch {
